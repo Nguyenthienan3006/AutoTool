@@ -9,7 +9,9 @@ The original `AutoV20.js` is unchanged. The new entry point is `common.js`.
 - [`episode-ai-autofill.js`](./modules/episode-ai-autofill.js) — dùng Gemini
   phân tích mô tả và Fill All cho các episode.
 - [`episode-copy-paste-l3.js`](./modules/episode-copy-paste-l3.js) — sao chép,
-  dán dữ liệu episode và điền L3 cho một hoặc tất cả episode.
+  dán dữ liệu episode (bao gồm 5 lựa chọn Yes/No trong In this episode) và
+  điền L3 cho một hoặc tất cả episode. Các lựa chọn chưa chọn khi copy sẽ
+  không thay đổi ở episode đích; dữ liệu copy cũ vẫn dùng được.
 - [`episode-label-suggestions.js`](./modules/episode-label-suggestions.js) —
   gợi ý nhãn dựa trên L1 và Business từ dữ liệu đã thu thập; tạm ẩn khi Paste
   hoặc Paste All đang chạy.

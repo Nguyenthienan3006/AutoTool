@@ -8,6 +8,42 @@ import { CONFIG, beginLabelPaste, endLabelPaste, setAllButtonsDisabled, normaliz
     let segmentClipboard = storageGet(CLIPBOARD_KEY);
     const DIFFICULTY_NAMES = ['Easy', 'Medium', 'Hard'];
     const COLLECTION_SETTINGS = ['Indoor', 'Outdoor'];
+    const EPISODE_FLAGS = ['faces_or_pii', 'locomotion', 'vehicles', 'bystanders', 'hands_out_of_frame'];
+
+    function getEpisodeFlagsGroup(root) {
+        return root.querySelector('[data-testid="episode-flags"]') || document.querySelector('[data-testid="episode-flags"]');
+    }
+
+    function readEpisodeFlags(root) {
+        const group = getEpisodeFlagsGroup(root);
+        const flags = {};
+        if (!group) return flags;
+        for (const flag of EPISODE_FLAGS) {
+            for (const value of ['yes', 'no']) {
+                const button = group.querySelector(`[data-testid="flag-${flag}-${value}"]`);
+                if (button && button.getAttribute('aria-pressed') === 'true') {
+                    flags[flag] = value;
+                    break;
+                }
+            }
+        }
+        return flags;
+    }
+
+    function setEpisodeFlags(root, flags) {
+        if (!flags) return;
+        for (const flag of EPISODE_FLAGS) {
+            const value = flags[flag];
+            if (value !== 'yes' && value !== 'no') continue;
+            const group = getEpisodeFlagsGroup(root);
+            const button = group && group.querySelector(`[data-testid="flag-${flag}-${value}"]`);
+            if (!button || button.disabled) {
+                console.warn(`[TBRAIN] Không thể dán lựa chọn ${flag}: không tìm thấy nút ${value} hoặc nút bị khóa.`);
+            } else if (button.getAttribute('aria-pressed') !== 'true') {
+                button.click();
+            }
+        }
+    }
 
     function getCollectionSettingGroup(root) {
         return root.querySelector('[data-testid="label-collection-setting"]') || document.querySelector('[data-testid="label-collection-setting"]');
@@ -53,6 +89,7 @@ import { CONFIG, beginLabelPaste, endLabelPaste, setAllButtonsDisabled, normaliz
             skillGroup: val(getSkillGroupElement(root)),
             difficulty: readDifficulty(root),
             collectionSetting: readCollectionSetting(root),
+            episodeFlags: readEpisodeFlags(root),
             l3: val(getSceneElement(root))
         };
     }
@@ -87,6 +124,7 @@ import { CONFIG, beginLabelPaste, endLabelPaste, setAllButtonsDisabled, normaliz
             if (data.difficulty) { clickOptionByText(data.difficulty, root); }
             if (data.collectionSetting) { setCollectionSetting(root, data.collectionSetting); }
             if (data.l3) { const el = getSceneElement(root); if (el) await setComboBoxValue(el, data.l3); }
+            setEpisodeFlags(root, data.episodeFlags);
         } catch (err) { console.error('Lỗi khi paste:', err); }
         finally { endLabelPaste(); }
     }
@@ -138,6 +176,7 @@ import { CONFIG, beginLabelPaste, endLabelPaste, setAllButtonsDisabled, normaliz
                     const el = getSceneElement(root);
                     if (el) await setComboBoxValue(el, data.l3);
                 }
+                setEpisodeFlags(root, data.episodeFlags);
 
                 pastedCount++;
                 await sleep(50);

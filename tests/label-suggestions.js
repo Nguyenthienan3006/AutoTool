@@ -7,6 +7,43 @@ const desc = document.querySelector('[data-testid="label-task-description"]');
 const activity = document.querySelector('[data-testid="activity"]');
 const skill = document.querySelector('[data-testid="skill"]');
 const keys = ['tb-standalone-label-data-v1', 'tbHelperSegmentClipboard', 'tb-test-auth'];
+const flagNames = ['faces_or_pii', 'locomotion', 'vehicles', 'bystanders', 'hands_out_of_frame'];
+const flagGroup = document.querySelector('[data-testid="episode-flags"]');
+const flagButtons = {};
+for (const name of flagNames) {
+    flagButtons[name] = {};
+    for (const value of ['yes', 'no']) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.dataset.testid = `flag-${name}-${value}`;
+        button.setAttribute('aria-pressed', 'false');
+        button.textContent = value;
+        button.addEventListener('click', () => {
+            const wasSelected = button.getAttribute('aria-pressed') === 'true';
+            for (const other of Object.values(flagButtons[name])) other.setAttribute('aria-pressed', 'false');
+            button.setAttribute('aria-pressed', String(!wasSelected));
+        });
+        flagButtons[name][value] = button;
+        flagGroup.append(button);
+    }
+}
+function setFlags(values) {
+    for (const name of flagNames) {
+        for (const value of ['yes', 'no']) {
+            flagButtons[name][value].setAttribute('aria-pressed', String(values[name] === value));
+        }
+    }
+}
+function assertFlags(values, message) {
+    for (const name of flagNames) {
+        for (const value of ['yes', 'no']) {
+            assert((flagButtons[name][value].getAttribute('aria-pressed') === 'true') === (values[name] === value), `${message}: ${name} ${value}`);
+        }
+    }
+}
+const copiedFlags = { faces_or_pii: 'yes', locomotion: 'no', vehicles: 'yes', bystanders: 'no' };
+const destinationFlags = { faces_or_pii: 'no', locomotion: 'yes', vehicles: 'yes', bystanders: 'yes', hands_out_of_frame: 'yes' };
+const pastedFlags = { ...copiedFlags, hands_out_of_frame: 'yes' };
 const saved = new Map(keys.map(key => [key, localStorage.getItem(key)]));
 const originalFetch = window.fetch;
 const originalUrl = location.href;
@@ -60,9 +97,12 @@ try {
     desc.value = 'Copied description';
     activity.value = 'box-picking';
     skill.value = 'Handling';
+    setFlags(copiedFlags);
     runCopySegment();
+    assertFlags(copiedFlags, 'Copy changed flags');
     desc.value = '';
     activity.value = '';
+    setFlags(destinationFlags);
     const single = runPasteSegment();
     assert(popup.hidden && isLabelPasteActive(), 'Paste did not close or suppress suggestions');
     desc.dispatchEvent(new Event('input', { bubbles: true }));
@@ -70,6 +110,7 @@ try {
     await single;
     assert(popup.hidden && !isLabelPasteActive(), 'Paste left suggestions open or suppression active');
     assert(desc.value === 'Copied description' && activity.value === 'box-picking', 'Paste lost copied values');
+    assertFlags(pastedFlags, 'Paste did not preserve flags');
 
     desc.focus();
     desc.dispatchEvent(new Event('input', { bubbles: true }));
@@ -80,15 +121,20 @@ try {
     await firstPaste;
     assert(isLabelPasteActive() && popup.hidden, 'Overlapping Paste ended suppression too early');
     await secondPaste;
+    assertFlags(pastedFlags, 'Repeated Paste toggled selected flags');
     assert(!isLabelPasteActive() && popup.hidden, 'Overlapping Paste left suppression active');
     desc.dispatchEvent(new Event('input', { bubbles: true }));
     assert(!popup.hidden, 'Suggestions did not reopen after overlapping Paste');
 
     let visited = 0;
     let openedDuringSwitch = false;
+    const episodeFlagSnapshots = [];
     document.querySelectorAll('[data-testid^="episode-index-row-"]').forEach(button => {
         button.addEventListener('click', () => {
+            if (visited > 0) episodeFlagSnapshots.push(flagNames.map(name =>
+                ['yes', 'no'].find(value => flagButtons[name][value].getAttribute('aria-pressed') === 'true')));
             visited++;
+            setFlags(destinationFlags);
             desc.focus();
             desc.dispatchEvent(new Event('input', { bubbles: true }));
             if (!popup.hidden || !isLabelPasteActive()) openedDuringSwitch = true;
@@ -101,6 +147,22 @@ try {
     assert(!openedDuringSwitch, 'Episode switch reopened suggestions during Paste All');
     assert(popup.hidden && !isLabelPasteActive(), 'Paste All left suggestions open or suppression active');
     assert(desc.value === 'Copied description' && activity.value === 'box-picking', 'Paste All lost copied values');
+    assertFlags(pastedFlags, 'Paste All lost flags on last episode');
+    assert(episodeFlagSnapshots.length === 1 && episodeFlagSnapshots[0].every((value, index) => value === pastedFlags[flagNames[index]]), 'Paste All lost flags on previous episode');
+
+    const allFlags = { ...copiedFlags, hands_out_of_frame: 'no' };
+    setFlags(allFlags);
+    runCopySegment();
+    const reloadedCopy = await import('../modules/episode-copy-paste-l3.js?reload-test');
+    setFlags(destinationFlags);
+    await reloadedCopy.runPasteSegment();
+    assertFlags(allFlags, 'Reloaded clipboard lost flags');
+
+    localStorage.setItem('tbHelperSegmentClipboard', JSON.stringify({ description: 'Old clipboard' }));
+    const legacyCopy = await import('../modules/episode-copy-paste-l3.js?legacy-test');
+    setFlags(destinationFlags);
+    await legacyCopy.runPasteSegment();
+    assertFlags(destinationFlags, 'Old clipboard changed flags');
 
     desc.focus();
     desc.dispatchEvent(new Event('input', { bubbles: true }));
