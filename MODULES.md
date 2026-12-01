@@ -10,7 +10,8 @@ The original `AutoV20.js` is unchanged. The new entry point is `common.js`.
   phân tích mô tả và Fill All cho các episode.
 - [`episode-copy-paste-l3.js`](./modules/episode-copy-paste-l3.js) — sao chép,
   dán dữ liệu episode (bao gồm 5 lựa chọn Yes/No trong In this episode) và
-  điền L3 cho một hoặc tất cả episode. Các lựa chọn chưa chọn khi copy sẽ
+  điền một trường được chọn cho episode hiện tại hoặc tất cả episode.
+  Các lựa chọn chưa chọn khi copy sẽ
   không thay đổi ở episode đích; dữ liệu copy cũ vẫn dùng được.
 - [`episode-label-suggestions.js`](./modules/episode-label-suggestions.js) —
   gợi ý nhãn dựa trên L1 và Business từ dữ liệu đã thu thập; tạm ẩn khi Paste
@@ -95,21 +96,29 @@ continue serving a cached version temporarily. The browser must permit scripts
 and JavaScript modules from jsDelivr. Do not run V20 and the modular version on
 the same page; reload the page before switching versions.
 
-## Standalone AutoV21
+## Điền một trường
 
-`AutoV21.js` is generated from `common.js` and all its modules and runs as a
+Chọn trường ở thanh công cụ, nhập giá trị, rồi chọn **Điền** cho episode hiện
+tại hoặc **Điền All** cho tất cả episode; dùng **Stop** để dừng vòng lặp.
+Activity / ID là cùng một trường. Difficulty nhận Easy, Medium hoặc Hard;
+Setting nhận Indoor hoặc Outdoor; mỗi trường In this episode nhận yes hoặc no.
+L3 là lựa chọn mặc định.
+
+## Standalone AutoV22
+
+`AutoV22.js` is generated from `common.js` and all its modules and runs as a
 single classic script; it does not fetch `common.js` or the module files. You
 can paste the entire file into the browser console. After changing the source,
 rebuild it with esbuild 0.25.12:
 
 ```text
-npx esbuild@0.25.12 common.js --bundle --format=iife --target=es2020 --outfile=AutoV21.js --banner:js="// Generated from common.js and modules/ with esbuild 0.25.12. Do not edit directly."
+npx esbuild@0.25.12 common.js --bundle --format=iife --target=es2020 --outfile=AutoV22.js --banner:js="// Generated from common.js and modules/ with esbuild 0.25.12. Do not edit directly."
 ```
 
-Commit and publish `AutoV21.js` before using this bookmarklet:
+Commit and publish `AutoV22.js` before using this bookmarklet:
 
 ```text
-javascript:(function(){if(window._tbLoaded){console.log('Already loaded');return;}window._tbLoaded=true;var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/gh/Nguyenthienan3006/AutoTool@main/AutoV21.js';s.onerror=function(){window._tbLoaded=false;console.error('Không tải được tool');};document.head.appendChild(s);})();
+javascript:(function(){if(window._tbLoaded){console.log('Already loaded');return;}window._tbLoaded=true;var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/gh/Nguyenthienan3006/AutoTool@main/AutoV22.js';s.onerror=function(){window._tbLoaded=false;console.error('Không tải được tool');};document.head.appendChild(s);})();
 ```
 
 jsDelivr may still cache the file; a commit-specific CDN URL can be used after
@@ -127,6 +136,7 @@ For suggestion and Paste integration, open
 For Work overview and its chart, open
 `http://127.0.0.1:18743/tests/work-overview.html`; this uses mocked API data.
 For the standalone bundle, open
-`http://127.0.0.1:18743/tests/standalone-smoke.html`; this disables Auto-Fetch
-and blocks API requests during the test. Append `?modular` to test `common.js`
-with the same fixture, or `?console` to execute the bundle like a console paste.
+`http://127.0.0.1:18743/tests/standalone-smoke.html?v22&console`; this disables
+Auto-Fetch, blocks API requests, and executes V22 like a console paste. Append
+`?modular` instead to test `common.js` with the same fixture. For the field
+selector and fill actions, open `http://127.0.0.1:18743/tests/fill-fields.html`.

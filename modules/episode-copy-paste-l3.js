@@ -95,6 +95,7 @@ import { CONFIG, beginLabelPaste, endLabelPaste, setAllButtonsDisabled, normaliz
     }
 
     let isL3LoopRunning = false;
+    let stopL3LoopRequested = false;
     function runCopySegment() {
         segmentClipboard = readCurrentSegmentData();
         storageSet(CLIPBOARD_KEY, segmentClipboard);
@@ -199,60 +200,139 @@ import { CONFIG, beginLabelPaste, endLabelPaste, setAllButtonsDisabled, normaliz
     }
     // ==================== END ADD-ON: PASTE ALL EPISODES ====================
 
+    function getFillRequest() {
+        const field = document.getElementById('tb-fill-field')?.value;
+        const value = document.getElementById('tb-l3-custom-input')?.value.trim();
+        if (!field || !value) throw new Error('Vui lòng chọn trường và nhập giá trị cần điền.');
+        if (EPISODE_FLAGS.includes(field)) {
+            const choice = value.toLowerCase();
+            if (choice !== 'yes' && choice !== 'no') throw new Error('Các trường In this episode chỉ nhận yes hoặc no.');
+            return { field, value: choice };
+        }
+        const options = field === 'difficulty' ? DIFFICULTY_NAMES :
+            field === 'collectionSetting' ? COLLECTION_SETTINGS : null;
+        if (options) {
+            const choice = options.find(option => option.toLowerCase() === value.toLowerCase());
+            if (!choice) throw new Error(`Giá trị hợp lệ: ${options.join(', ')}.`);
+            return { field, value: choice };
+        }
+        if (!['l3', 'description', 'activity', 'skillGroup'].includes(field)) {
+            throw new Error('Trường cần điền không hợp lệ.');
+        }
+        return { field, value };
+    }
+
+    function getFillInput(root, field) {
+        const selectors = CONFIG.selectors[field === 'l3' ? 'scene' : field];
+        for (const selector of selectors) {
+            const element = root.querySelector(selector);
+            if (element) return element;
+        }
+        const labels = {
+            l3: ['scene environment l3', 'environment l3', 'scene', 'l3'],
+            description: ['task description', 'description'],
+            activity: ['activity'],
+            skillGroup: ['skill group', 'skill']
+        }[field];
+        const label = Array.from(root.querySelectorAll('label')).find(el => labels.includes(normalizeText(el.textContent)));
+        if (!label) return null;
+        const linked = label.htmlFor && document.getElementById(label.htmlFor);
+        if (linked && root.contains(linked) && linked.matches('input:not([type="hidden"]), textarea')) return linked;
+        return label.parentElement?.parentElement?.querySelector('input:not([type="hidden"]), textarea') || null;
+    }
+
+    async function fillSelectedField({ field, value }) {
+        const root = getCurrentSegmentRoot();
+        if (EPISODE_FLAGS.includes(field)) {
+            const group = getEpisodeFlagsGroup(root);
+            const button = group && group.querySelector(`[data-testid="flag-${field}-${value}"]`);
+            if (!button || button.disabled) throw new Error(`Không thể điền ${field}: nút không tồn tại hoặc bị khóa.`);
+            if (button.getAttribute('aria-pressed') !== 'true') button.click();
+            return;
+        }
+        if (field === 'difficulty' || field === 'collectionSetting') {
+            let group = getCollectionSettingGroup(root);
+            if (field === 'difficulty') {
+                const label = Array.from(root.querySelectorAll('label')).find(el => normalizeText(el.textContent) === 'difficulty');
+                group = root.querySelector('[data-testid="label-difficulty"]') || label?.parentElement?.parentElement;
+            }
+            const button = group && Array.from(group.querySelectorAll('button')).find(el => normalizeText(el.textContent) === normalizeText(value));
+            if (!button || button.disabled) throw new Error(`Không thể chọn ${value}: nút không tồn tại hoặc bị khóa.`);
+            if (button.getAttribute('aria-pressed') !== 'true') button.click();
+            return;
+        }
+        const element = getFillInput(root, field);
+        if (!element || element.disabled || element.readOnly) throw new Error(`Không thể điền ${field}: trường không tồn tại hoặc chỉ đọc.`);
+        if (field === 'l3' || field === 'skillGroup') await setComboBoxValue(element, value);
+        else setNativeValue(element, value);
+    }
+
+    function reportFillError(error) {
+        console.error('[TBRAIN] Không thể điền trường:', error);
+        alert(`Không thể điền trường: ${error.message}`);
+    }
+
     async function runFillSingleL3() {
         const currentBtnId = 'tb-inject-single-l3';
         setAllButtonsDisabled(true, currentBtnId);
-
+        beginLabelPaste();
         try {
-            const inputEl = document.getElementById('tb-l3-custom-input');
-            const customVal = inputEl ? inputEl.value.trim() : '';
-            if (!customVal) { alert('Vui lòng nhập giá trị L3 vào ô text box trước!'); return; }
-            const sceneEl = getSceneElement();
-            console.log('sceneEl')
-            console.log(sceneEl)
-            console.log('customVal')
-            console.log(customVal)
-            if (sceneEl) await setComboBoxValue(sceneEl, customVal);
-        } catch (err) {
-            console.error("Lỗi khi chạy Fill L3:", err);
+            await fillSelectedField(getFillRequest());
+        } catch (error) {
+            reportFillError(error);
         } finally {
+            endLabelPaste();
             setAllButtonsDisabled(false, currentBtnId);
         }
     }
 
     async function runLoopFillL3() {
+        if (isL3LoopRunning) { stopL3LoopRequested = true; return; }
         const currentBtnId = 'tb-inject-l3-loop';
-        setAllButtonsDisabled(true, currentBtnId);
-
+        const button = document.getElementById(currentBtnId);
+        let started = false;
         try {
-            if (isL3LoopRunning) { isL3LoopRunning = false; return; }
-            const inputEl = document.getElementById('tb-l3-custom-input');
-            const customVal = inputEl ? inputEl.value.trim() : '';
-            if (!customVal) { alert('Vui lòng nhập giá trị L3 vào ô text box trước!'); return; }
-
+            const request = getFillRequest();
             const episodeButtons = Array.from(document.querySelectorAll('[data-testid^="episode-index-row-"]'));
-            if (!episodeButtons.length) { runFillSingleL3(); return; }
-
+            setAllButtonsDisabled(true, currentBtnId);
+            beginLabelPaste();
+            started = true;
+            if (!episodeButtons.length) {
+                await fillSelectedField(request);
+                return;
+            }
             isL3LoopRunning = true;
-            document.querySelectorAll('.tb-inject-fill-l3-loop-btn').forEach(b => { b.textContent = '⏹ Stop'; b.style.backgroundColor = '#dc2626'; });
-
-            for (let idx = 0; idx < episodeButtons.length; idx++) {
-                if (!isL3LoopRunning) break;
-                const btn = episodeButtons[idx];
-                btn.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-                btn.click();
+            stopL3LoopRequested = false;
+            if (button) {
+                button.disabled = false;
+                button.style.opacity = '1';
+                button.style.cursor = 'pointer';
+                button.textContent = '⏹ Stop';
+                button.style.backgroundColor = '#dc2626';
+            }
+            for (const [index, episodeButton] of episodeButtons.entries()) {
+                if (stopL3LoopRequested) break;
+                episodeButton.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                episodeButton.click();
                 await sleep(CONFIG.delayBetweenEpisodes);
-                if (!isL3LoopRunning) break;
-                const sceneEl = getSceneElement();
-                if (sceneEl) await setComboBoxValue(sceneEl, customVal);
+                if (stopL3LoopRequested) break;
+                try {
+                    await fillSelectedField(request);
+                } catch (error) {
+                    throw new Error(`Episode ${index + 1}: ${error.message}`);
+                }
                 await sleep(300);
             }
-        } catch (err) {
-            console.error("Lỗi khi chạy Fill L3 All:", err);
+        } catch (error) {
+            reportFillError(error);
         } finally {
             isL3LoopRunning = false;
-            document.querySelectorAll('.tb-inject-fill-l3-loop-btn').forEach(b => { b.textContent = 'L3 All'; b.style.backgroundColor = '#059669'; });
-            setAllButtonsDisabled(false, currentBtnId);
+            stopL3LoopRequested = false;
+            if (button) { button.textContent = 'Điền All'; button.style.backgroundColor = '#059669'; }
+            if (started) {
+                endLabelPaste();
+                setAllButtonsDisabled(false, currentBtnId);
+            }
         }
     }
 

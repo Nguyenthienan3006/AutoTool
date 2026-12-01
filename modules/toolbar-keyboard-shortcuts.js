@@ -33,10 +33,11 @@ export function startToolbarKeyboardShortcuts(features, aiAutofill, copyPasteL3,
                 #tb-fetch-control-wrapper button:hover { filter: brightness(1.15); }
                 #tb-helper-toolbar .tb-action-btn:active,
                 #tb-fetch-control-wrapper button:active { filter: brightness(.95); }
-                #tb-l3-custom-input {
+                #tb-l3-custom-input, #tb-fill-field {
                     height: 24px; width: 92px; padding: 0 6px; border-radius: 6px; font-size: 11px;
                     background-color: #ffffff !important; color: #000000 !important; border: 1px solid #cbd5e1 !important;
                 }
+                #tb-fill-field { width: 110px; }
                 #tb-inject-copy      { background-color: #6366f1; }
                 #tb-inject-paste     { background-color: #2563eb; }
                 #tb-inject-paste-all { background-color: #0f766e; }
@@ -177,16 +178,29 @@ export function startToolbarKeyboardShortcuts(features, aiAutofill, copyPasteL3,
             const helperToolbar = document.createElement('div');
             helperToolbar.id = 'tb-helper-toolbar';
 
-            const l3Input = document.createElement('input');
-            l3Input.id = 'tb-l3-custom-input';
-            l3Input.type = 'text';
-            l3Input.placeholder = 'L3...';
-
-            helperToolbar.append(l3Input);
             if (features.copyPasteL3) {
+                const fieldSelect = document.createElement('select');
+                fieldSelect.id = 'tb-fill-field';
+                fieldSelect.setAttribute('aria-label', 'Trường cần điền');
+                [
+                    ['l3', 'L3'], ['description', 'Description'], ['activity', 'Activity / ID'],
+                    ['skillGroup', 'Skill Group'], ['difficulty', 'Difficulty'], ['collectionSetting', 'Setting'],
+                    ['faces_or_pii', 'Faces or PII'], ['locomotion', 'Moving between places'],
+                    ['vehicles', 'Vehicles / traffic'], ['bystanders', 'Other people'],
+                    ['hands_out_of_frame', 'Hands out of frame']
+                ].forEach(([value, label]) => fieldSelect.add(new Option(label, value)));
+                const l3Input = document.createElement('input');
+                l3Input.id = 'tb-l3-custom-input';
+                l3Input.type = 'text';
+                l3Input.placeholder = 'L3...';
+                l3Input.setAttribute('aria-label', 'Giá trị cần điền');
+                fieldSelect.addEventListener('change', () => {
+                    l3Input.placeholder = `${fieldSelect.selectedOptions[0].textContent}...`;
+                });
                 helperToolbar.append(
-                    makeBtn('tb-inject-single-l3', 'L3', 'Fill L3 cho episode hiện tại', runFillSingleL3, '', '#10b981'),
-                    makeBtn('tb-inject-l3-loop', 'L3 All', 'Fill L3 cho tất cả episode (#)', runLoopFillL3, 'tb-inject-fill-l3-loop-btn', '#059669'),
+                    fieldSelect, l3Input,
+                    makeBtn('tb-inject-single-l3', 'Điền', 'Điền trường đã chọn cho episode hiện tại', runFillSingleL3, '', '#10b981'),
+                    makeBtn('tb-inject-l3-loop', 'Điền All', 'Điền trường đã chọn cho tất cả episode (#)', runLoopFillL3, 'tb-inject-fill-l3-loop-btn', '#059669'),
                     sep()
                 );
             }

@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Fill fields integration test</title></head>
+<body>
+    <header><div class="ml-auto"><button data-testid="theme-toggle">Theme</button></div></header>
+    <form>
+        <button type="button" data-testid="episode-index-row-0">Episode 1</button>
+        <button type="button" data-testid="episode-index-row-1">Episode 2</button>
+        <textarea data-testid="label-task-description"></textarea>
+        <input data-testid="activity">
+        <input data-testid="skill">
+        <input data-testid="scene">
+        <div><div><label>Difficulty</label></div><div data-testid="label-difficulty">
+            <button type="button">Easy</button><button type="button">Medium</button><button type="button">Hard</button>
+        </div></div>
+        <div data-testid="label-collection-setting">
+            <button type="button">Indoor</button><button type="button">Outdoor</button>
+        </div>
+        <div data-testid="episode-flags"></div>
+    </form>
+    <pre id="result">Running...</pre>
+    <script type="module" src="fill-fields.js"></script>
+</body>
+</html>

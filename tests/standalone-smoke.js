@@ -8,6 +8,7 @@
     const timers = [];
     const modular = new URLSearchParams(location.search).has('modular');
     const consoleMode = new URLSearchParams(location.search).has('console');
+    const version = new URLSearchParams(location.search).has('v22') ? 'AutoV22.js' : 'AutoV21.js';
     window.setTimeout = (...args) => { const id = originalSetTimeout(...args); timers.push(id); return id; };
     window.setInterval = (...args) => { const id = originalSetInterval(...args); timers.push(id); return id; };
     const names = ['faces_or_pii', 'locomotion', 'vehicles', 'bystanders', 'hands_out_of_frame'];
@@ -23,7 +24,7 @@
         localStorage.setItem('tb_fetch_schedule', '{"enabled":false,"ranges":[]}');
         let bundleSource;
         if (consoleMode) {
-            const response = await originalFetch('../AutoV21.js');
+            const response = await originalFetch(`../${version}`);
             assert(response.ok, 'Could not load bundle for console test');
             bundleSource = await response.text();
         }
@@ -58,7 +59,7 @@
             (0, eval)(bundleSource);
         } else {
             const script = document.createElement('script');
-            script.src = modular ? '../common.js' : '../AutoV21.js';
+            script.src = modular ? '../common.js' : `../${version}`;
             script.onerror = () => { result.textContent = 'FAIL: bundle did not load'; result.dataset.status = 'fail'; };
             document.head.append(script);
         }
@@ -68,6 +69,17 @@
         assert(document.getElementById('tb-label-tool-menu'), 'Suggestions module did not start');
         assert(document.getElementById('custom-work-time-btn'), 'Work overview module did not start');
         assert(document.querySelector('.tb-fetch-toggle')?.dataset.active === 'false', 'Auto-Fetch was not disabled');
+
+        if (version === 'AutoV22.js' || modular) {
+            const field = document.getElementById('tb-fill-field');
+            assert(field && field.value === 'l3', 'Field selector or default L3 missing');
+            field.value = 'activity';
+            document.getElementById('tb-l3-custom-input').value = 'updated-id';
+            document.getElementById('tb-inject-single-l3').click();
+            await wait(100);
+            assert(document.querySelector('[data-testid="activity"]').value === 'updated-id', 'Activity / ID fill failed');
+            document.querySelector('[data-testid="activity"]').value = 'box-picking';
+        }
 
         setFlags('yes');
         document.getElementById('tb-inject-copy').click();
