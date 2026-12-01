@@ -95,6 +95,28 @@ continue serving a cached version temporarily. The browser must permit scripts
 and JavaScript modules from jsDelivr. Do not run V20 and the modular version on
 the same page; reload the page before switching versions.
 
+## Standalone AutoV21
+
+`AutoV21.js` is generated from `common.js` and all its modules and runs as a
+single classic script; it does not fetch `common.js` or the module files. You
+can paste the entire file into the browser console. After changing the source,
+rebuild it with esbuild 0.25.12:
+
+```text
+npx esbuild@0.25.12 common.js --bundle --format=iife --target=es2020 --outfile=AutoV21.js --banner:js="// Generated from common.js and modules/ with esbuild 0.25.12. Do not edit directly."
+```
+
+Commit and publish `AutoV21.js` before using this bookmarklet:
+
+```text
+javascript:(function(){if(window._tbLoaded){console.log('Already loaded');return;}window._tbLoaded=true;var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/gh/Nguyenthienan3006/AutoTool@main/AutoV21.js';s.onerror=function(){window._tbLoaded=false;console.error('Không tải được tool');};document.head.appendChild(s);})();
+```
+
+jsDelivr may still cache the file; a commit-specific CDN URL can be used after
+publishing. Reload the page before switching between standalone and modular
+versions. Auto-Fetch retains the saved on/off setting, and defaults to on if
+none exists.
+
 ## Local smoke test
 
 Run `python -m http.server 18743 --bind 127.0.0.1` in the repository and open
@@ -104,3 +126,7 @@ For suggestion and Paste integration, open
 `http://127.0.0.1:18743/tests/label-suggestions.html`; this also uses mocked data.
 For Work overview and its chart, open
 `http://127.0.0.1:18743/tests/work-overview.html`; this uses mocked API data.
+For the standalone bundle, open
+`http://127.0.0.1:18743/tests/standalone-smoke.html`; this disables Auto-Fetch
+and blocks API requests during the test. Append `?modular` to test `common.js`
+with the same fixture, or `?console` to execute the bundle like a console paste.

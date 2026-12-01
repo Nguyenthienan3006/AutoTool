@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>TBrain standalone smoke test</title></head>
+<body>
+    <header><div class="ml-auto"><button data-testid="theme-toggle">Theme</button></div></header>
+    <nav><div><button data-testid="nav-my-projects">My projects</button></div></nav>
+    <div data-testid="user-menu"><button data-testid="user-menu-logout">Logout</button></div>
+    <div data-testid="transport-rates"><button aria-pressed="true">1x</button></div>
+    <form>
+        <button type="button" data-testid="episode-index-row-0">Episode 1</button>
+        <button type="button" data-testid="episode-index-row-1">Episode 2</button>
+        <textarea data-testid="label-task-description">Copied description</textarea>
+        <input data-testid="activity" value="box-picking">
+        <div data-testid="episode-flags"></div>
+    </form>
+    <pre id="result">Running...</pre>
+    <script src="standalone-smoke.js"></script>
+</body>
+</html>

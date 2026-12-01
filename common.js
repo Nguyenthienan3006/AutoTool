@@ -13,31 +13,24 @@
         reworkNotifications: true
     });
 
-    const script = document.currentScript;
-    if (!script || !script.src) {
-        window._tbLoaded = false;
-        throw new Error('Không xác định được địa chỉ của common.js.');
-    }
-    const base = new URL('.', script.src);
-    const load = name => import(new URL(`modules/${name}.js`, base).href);
     let started = false;
 
     (async () => {
         const needsToolbar = features.aiAutofill || features.copyPasteL3 ||
             features.autoFetch || features.earningsReport;
         const [video, ai, copy, suggestions, fetchModule, report, workOverview, rework, toolbar, auth] = await Promise.all([
-            features.videoPlaybackSpeed ? load('video-playback-speed') : null,
-            features.aiAutofill ? load('episode-ai-autofill') : null,
-            features.copyPasteL3 ? load('episode-copy-paste-l3') : null,
-            features.labelSuggestions ? load('episode-label-suggestions') : null,
-            features.autoFetch ? load('task-auto-fetch-schedule') : null,
-            features.earningsReport ? load('earnings-report-details') : null,
-            features.workOverviewCharts ? load('work-overview-charts') : null,
-            features.reworkNotifications ? load('task-rework-notifications') : null,
-            needsToolbar ? load('toolbar-keyboard-shortcuts') : null,
+            features.videoPlaybackSpeed ? import('./modules/video-playback-speed.js') : null,
+            features.aiAutofill ? import('./modules/episode-ai-autofill.js') : null,
+            features.copyPasteL3 ? import('./modules/episode-copy-paste-l3.js') : null,
+            features.labelSuggestions ? import('./modules/episode-label-suggestions.js') : null,
+            features.autoFetch ? import('./modules/task-auto-fetch-schedule.js') : null,
+            features.earningsReport ? import('./modules/earnings-report-details.js') : null,
+            features.workOverviewCharts ? import('./modules/work-overview-charts.js') : null,
+            features.reworkNotifications ? import('./modules/task-rework-notifications.js') : null,
+            needsToolbar ? import('./modules/toolbar-keyboard-shortcuts.js') : null,
             (features.autoFetch || features.earningsReport || features.workOverviewCharts ||
                 features.reworkNotifications || features.labelSuggestions)
-                ? load('tbrain-auth-api') : null
+                ? import('./modules/tbrain-auth-api.js') : null
         ]);
         started = true;
         if (auth) auth.startAuthCapture();
