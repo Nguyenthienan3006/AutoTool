@@ -2,7 +2,7 @@
 
 The original `AutoV20.js` is unchanged. The new entry point is `common.js`.
 
-## Danh sách 10 module
+## Danh sách 11 module
 
 - [`video-playback-speed.js`](./modules/video-playback-speed.js) — thêm nút
   tốc độ video 10x, 16x và phím tắt giữ Ctrl+Shift để tạm chạy 10x.
@@ -21,6 +21,8 @@ The original `AutoV20.js` is unchanged. The new entry point is `common.js`.
   tìm và nhận task theo điều kiện, hẹn giờ và quản lý thời gian nghỉ.
 - [`earnings-report-details.js`](./modules/earnings-report-details.js) — tính
   thu nhập và hiển thị báo cáo chi tiết.
+- [`work-overview-charts.js`](./modules/work-overview-charts.js) — thêm nút
+  Work overview ở sidebar, xem tổng quan thời gian và biểu đồ thu nhập 30 ngày.
 - [`task-rework-notifications.js`](./modules/task-rework-notifications.js) —
   kiểm tra task cần Rework và gửi thông báo.
 - [`toolbar-keyboard-shortcuts.js`](./modules/toolbar-keyboard-shortcuts.js) —
@@ -39,6 +41,7 @@ to disable it, then publish the changes and reload the TBrain page.
 | `labelSuggestions` | Label suggestions based on L1 and Business |
 | `autoFetch` | Task polling, claiming, schedule and fetch settings |
 | `earningsReport` | Earnings and Report Details |
+| `workOverviewCharts` | Work overview and 30-day earnings chart |
 | `reworkNotifications` | Rework checks and notifications |
 
 `tbrain-auth-api.js` and `episode-label-fields.js` provide shared functionality.
@@ -59,6 +62,15 @@ L1 và Business, sau đó lần lượt thử L1, Business và toàn bộ task. 
 
 Gợi ý tự ẩn trong khi chạy Paste/Paste All và có thể mở lại khi tiếp tục nhập.
 Việc thu thập gọi API TBrain và cần đăng nhập; không đưa token vào mã nguồn.
+
+## Work overview
+
+Chọn **Work overview** ở sidebar để mở biểu đồ thu nhập 30 ngày và thông tin
+Today, Week, Month, Current, All Time. Module tải dữ liệu khi mở bảng, lưu cache
+riêng và có nút Refresh, Refresh All, Stop. Current dùng `approvedSeconds`;
+các ô và biểu đồ còn lại cộng thời lượng episode của **mọi trạng thái task**,
+nên có thể khác Report Details (chỉ tính thu nhập Delivered). Cả hai dùng mức
+50.000đ/giờ; đây là số ước tính, không thay thế số liệu thanh toán chính thức.
 
 ## Gemini API key
 
@@ -88,3 +100,5 @@ Run `python -m http.server 18743 --bind 127.0.0.1` in the repository and open
 response and local test data; it does not connect to TBrain or take tasks.
 For suggestion and Paste integration, open
 `http://127.0.0.1:18743/tests/label-suggestions.html`; this also uses mocked data.
+For Work overview and its chart, open
+`http://127.0.0.1:18743/tests/work-overview.html`; this uses mocked API data.
