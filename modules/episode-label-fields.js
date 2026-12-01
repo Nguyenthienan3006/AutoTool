@@ -1,3 +1,19 @@
+    let pasteOperations = 0;
+    const pasteStateEvent = 'tb-label-paste-state';
+
+    function beginLabelPaste() {
+        pasteOperations++;
+        if (pasteOperations === 1) document.dispatchEvent(new Event(pasteStateEvent));
+    }
+
+    function endLabelPaste() {
+        pasteOperations--;
+    }
+
+    function isLabelPasteActive() {
+        return pasteOperations > 0;
+    }
+
     const CONTROL_BUTTON_IDS = [
         'tb-inject-loop',       // Nút Fill All
         'tb-inject-single-l3',  // Nút Fill L3
@@ -208,6 +224,7 @@
         return document.body;
     }
 
-    export { CONFIG, setAllButtonsDisabled, normalizeText, getCurrentSegmentRoot, getDescriptionElement,
+    export { CONFIG, beginLabelPaste, endLabelPaste, isLabelPasteActive, pasteStateEvent,
+        setAllButtonsDisabled, normalizeText, getCurrentSegmentRoot, getDescriptionElement,
         getActivityElement, getSkillGroupElement, getSceneElement, setNativeValue,
         clickOptionByText, sleep, setComboBoxValue };

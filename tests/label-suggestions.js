@@ -1,0 +1,130 @@
+import { startEpisodeLabelSuggestions } from '../modules/episode-label-suggestions.js';
+import { runCopySegment, runPasteSegment, runPasteAllSegments } from '../modules/episode-copy-paste-l3.js';
+import { isLabelPasteActive } from '../modules/episode-label-fields.js';
+
+const result = document.getElementById('result');
+const desc = document.querySelector('[data-testid="label-task-description"]');
+const activity = document.querySelector('[data-testid="activity"]');
+const skill = document.querySelector('[data-testid="skill"]');
+const keys = ['tb-standalone-label-data-v1', 'tbHelperSegmentClipboard', 'tb-test-auth'];
+const saved = new Map(keys.map(key => [key, localStorage.getItem(key)]));
+const originalFetch = window.fetch;
+const originalUrl = location.href;
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+function assert(condition, message) {
+    if (!condition) throw new Error(message);
+}
+
+async function until(predicate, message) {
+    for (let i = 0; i < 100; i++) {
+        if (predicate()) return;
+        await wait(20);
+    }
+    throw new Error(message);
+}
+
+try {
+    history.replaceState(null, '', '/tasks/current');
+    localStorage.removeItem(keys[0]);
+    localStorage.setItem(keys[2], 'eyJhbGciOiJub25lIn0.eyJzdWIiOiJ0ZXN0In0.xxxxxx');
+    window.fetch = async url => {
+        const path = new URL(url).pathname;
+        let payload;
+        if (path === '/api/v1/tasks/current') payload = { environment_l1: 'Retail', business_name: 'Shop A' };
+        else if (path === '/api/v1/tasks') payload = { data: [{ id: 'collected', status: 'delivered' }], pagination: { total: 1 } };
+        else if (path === '/api/v1/tasks/collected') payload = { environment_l1: 'Retail', business_name: 'Shop A', submission: { id: 'submission' } };
+        else if (path === '/api/v1/submissions/submission') payload = {
+            artifacts: [{ data: { episodes: [{ labels: { task_description: 'Collected description', activity_key: 'box-picking' } }] } }]
+        };
+        else throw new Error('Unexpected API request: ' + path);
+        return new Response(JSON.stringify(payload), {
+            status: 200, headers: { 'Content-Type': 'application/json' }
+        });
+    };
+
+    startEpisodeLabelSuggestions();
+    window.tbLabelTool.importRecords([
+        { taskId: 'match', l1: 'Retail', biz: 'Shop A', rows: [{ desc: 'Matching description', act: 'box-picking' }] },
+        { taskId: 'other', l1: 'Retail', biz: 'Shop B', rows: [{ desc: 'Different business' }] }
+    ]);
+    assert(document.querySelector('#tb-label-tool-menu'), 'Collect/Upload menu missing');
+    const popup = document.getElementById('tb-standalone-label-suggest');
+    desc.blur();
+    desc.focus();
+    desc.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    await until(() => window.tbLabelTool.status().suggestions === 1, 'Matching profile did not load');
+    assert(!popup.hidden && popup.textContent.includes('Matching description'), 'Matching suggestion not shown');
+    assert(!popup.textContent.includes('Different business'), 'Suggestion ignored Business filter');
+
+    desc.value = 'Copied description';
+    activity.value = 'box-picking';
+    skill.value = 'Handling';
+    runCopySegment();
+    desc.value = '';
+    activity.value = '';
+    const single = runPasteSegment();
+    assert(popup.hidden && isLabelPasteActive(), 'Paste did not close or suppress suggestions');
+    desc.dispatchEvent(new Event('input', { bubbles: true }));
+    assert(popup.hidden, 'Input during Paste reopened suggestions');
+    await single;
+    assert(popup.hidden && !isLabelPasteActive(), 'Paste left suggestions open or suppression active');
+    assert(desc.value === 'Copied description' && activity.value === 'box-picking', 'Paste lost copied values');
+
+    desc.focus();
+    desc.dispatchEvent(new Event('input', { bubbles: true }));
+    assert(!popup.hidden, 'Suggestions did not reopen on normal input after Paste');
+    const firstPaste = runPasteSegment();
+    await wait(100);
+    const secondPaste = runPasteSegment();
+    await firstPaste;
+    assert(isLabelPasteActive() && popup.hidden, 'Overlapping Paste ended suppression too early');
+    await secondPaste;
+    assert(!isLabelPasteActive() && popup.hidden, 'Overlapping Paste left suppression active');
+    desc.dispatchEvent(new Event('input', { bubbles: true }));
+    assert(!popup.hidden, 'Suggestions did not reopen after overlapping Paste');
+
+    let visited = 0;
+    let openedDuringSwitch = false;
+    document.querySelectorAll('[data-testid^="episode-index-row-"]').forEach(button => {
+        button.addEventListener('click', () => {
+            visited++;
+            desc.focus();
+            desc.dispatchEvent(new Event('input', { bubbles: true }));
+            if (!popup.hidden || !isLabelPasteActive()) openedDuringSwitch = true;
+        });
+    });
+    const all = runPasteAllSegments();
+    assert(popup.hidden && isLabelPasteActive(), 'Paste All did not suppress suggestions');
+    await all;
+    assert(visited === 2, 'Paste All did not visit both episodes');
+    assert(!openedDuringSwitch, 'Episode switch reopened suggestions during Paste All');
+    assert(popup.hidden && !isLabelPasteActive(), 'Paste All left suggestions open or suppression active');
+    assert(desc.value === 'Copied description' && activity.value === 'box-picking', 'Paste All lost copied values');
+
+    desc.focus();
+    desc.dispatchEvent(new Event('input', { bubbles: true }));
+    assert(!popup.hidden, 'Suggestions did not reopen after Paste All');
+    popup.querySelector('.tbls-item').dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    await until(() => desc.value === 'Matching description', 'Selecting suggestion did not fill description');
+    assert(activity.value === 'box-picking', 'Selecting suggestion did not fill activity');
+    assert(popup.hidden, 'Selecting suggestion left popup open');
+    const collected = await window.tbLabelTool.collect();
+    const record = window.tbLabelTool.data().find(item => item.taskId === 'collected');
+    assert(collected.fetched === 1 && record?.l1 === 'Retail' && record.biz === 'Shop A', 'Collect Data lost task group');
+    assert(record.rows[0].desc === 'Collected description', 'Collect Data lost episode labels');
+    result.textContent = 'PASS: L1/Business, Paste, Paste All, normal input, apply and collect';
+    result.dataset.status = 'pass';
+} catch (error) {
+    result.textContent = `FAIL: ${error.message}`;
+    result.dataset.status = 'fail';
+    console.error(error);
+} finally {
+    window.tbLabelTool?.destroy();
+    window.fetch = originalFetch;
+    for (const [key, value] of saved) {
+        if (value === null) localStorage.removeItem(key);
+        else localStorage.setItem(key, value);
+    }
+    history.replaceState(null, '', originalUrl);
+}

@@ -2,6 +2,30 @@
 
 The original `AutoV20.js` is unchanged. The new entry point is `common.js`.
 
+## Danh sách 10 module
+
+- [`video-playback-speed.js`](./modules/video-playback-speed.js) — thêm nút
+  tốc độ video 10x, 16x và phím tắt giữ Ctrl+Shift để tạm chạy 10x.
+- [`episode-ai-autofill.js`](./modules/episode-ai-autofill.js) — dùng Gemini
+  phân tích mô tả và Fill All cho các episode.
+- [`episode-copy-paste-l3.js`](./modules/episode-copy-paste-l3.js) — sao chép,
+  dán dữ liệu episode và điền L3 cho một hoặc tất cả episode.
+- [`episode-label-suggestions.js`](./modules/episode-label-suggestions.js) —
+  gợi ý nhãn dựa trên L1 và Business từ dữ liệu đã thu thập; tạm ẩn khi Paste
+  hoặc Paste All đang chạy.
+- [`episode-label-fields.js`](./modules/episode-label-fields.js) — các hàm
+  dùng chung để tìm và điền trường nhãn trên giao diện episode.
+- [`tbrain-auth-api.js`](./modules/tbrain-auth-api.js) — tìm token đăng nhập,
+  gọi API TBrain và cung cấp các hàm thông báo dùng chung.
+- [`task-auto-fetch-schedule.js`](./modules/task-auto-fetch-schedule.js) —
+  tìm và nhận task theo điều kiện, hẹn giờ và quản lý thời gian nghỉ.
+- [`earnings-report-details.js`](./modules/earnings-report-details.js) — tính
+  thu nhập và hiển thị báo cáo chi tiết.
+- [`task-rework-notifications.js`](./modules/task-rework-notifications.js) —
+  kiểm tra task cần Rework và gửi thông báo.
+- [`toolbar-keyboard-shortcuts.js`](./modules/toolbar-keyboard-shortcuts.js) —
+  tạo thanh công cụ, cài đặt và phím tắt cho các chức năng.
+
 ## Enable or disable features
 
 Edit the `features` object at the top of `common.js`. Set a feature to `false`
@@ -12,6 +36,7 @@ to disable it, then publish the changes and reload the TBrain page.
 | `videoPlaybackSpeed` | 10x/16x buttons and Ctrl+Shift shortcut |
 | `aiAutofill` | Gemini batch Fill All |
 | `copyPasteL3` | Episode copy, paste and L3 controls |
+| `labelSuggestions` | Label suggestions based on L1 and Business |
 | `autoFetch` | Task polling, claiming, schedule and fetch settings |
 | `earningsReport` | Earnings and Report Details |
 | `reworkNotifications` | Rework checks and notifications |
@@ -23,6 +48,17 @@ do not start its polling or UI. Keep the shared files available.
 
 Auto-Fetch preserves the existing saved on/off setting. If there is no saved
 setting, it starts enabled as in V20 and may automatically claim a task.
+
+## Gợi ý nhãn
+
+Trong menu tài khoản, chọn **Collect Data** để thu thập nhãn từ task đã hoàn
+thành, hoặc **Upload JSON** để nhập dữ liệu đã xuất bằng **Download**. Dữ liệu
+được lưu trong trình duyệt. Khi sửa Description, module ưu tiên dữ liệu cùng
+L1 và Business, sau đó lần lượt thử L1, Business và toàn bộ task. Dùng
+`Alt+↓` để mở danh sách, phím mũi tên và Enter để chọn, Esc để đóng.
+
+Gợi ý tự ẩn trong khi chạy Paste/Paste All và có thể mở lại khi tiếp tục nhập.
+Việc thu thập gọi API TBrain và cần đăng nhập; không đưa token vào mã nguồn.
 
 ## Gemini API key
 
@@ -50,3 +86,5 @@ the same page; reload the page before switching versions.
 Run `python -m http.server 18743 --bind 127.0.0.1` in the repository and open
 `http://127.0.0.1:18743/tests/module-smoke.html`. The test uses a mock Gemini
 response and local test data; it does not connect to TBrain or take tasks.
+For suggestion and Paste integration, open
+`http://127.0.0.1:18743/tests/label-suggestions.html`; this also uses mocked data.

@@ -1,4 +1,4 @@
-import { CONFIG, setAllButtonsDisabled, normalizeText, getCurrentSegmentRoot, getDescriptionElement,
+import { CONFIG, beginLabelPaste, endLabelPaste, setAllButtonsDisabled, normalizeText, getCurrentSegmentRoot, getDescriptionElement,
     getActivityElement, getSkillGroupElement, getSceneElement, setNativeValue,
     clickOptionByText, sleep, setComboBoxValue } from './episode-label-fields.js';
     const CLIPBOARD_KEY = 'tbHelperSegmentClipboard';
@@ -79,6 +79,7 @@ import { CONFIG, setAllButtonsDisabled, normalizeText, getCurrentSegmentRoot, ge
         if (!segmentClipboard) { alert('Chưa có dữ liệu nào được lưu.'); return; }
         const root = getCurrentSegmentRoot();
         const data = segmentClipboard;
+        beginLabelPaste();
         try {
             if (data.description) { const el = getDescriptionElement(root); if (el) setNativeValue(el, data.description); }
             if (data.activity) { const el = getActivityElement(root); if (el) setNativeValue(el, data.activity); }
@@ -87,6 +88,7 @@ import { CONFIG, setAllButtonsDisabled, normalizeText, getCurrentSegmentRoot, ge
             if (data.collectionSetting) { setCollectionSetting(root, data.collectionSetting); }
             if (data.l3) { const el = getSceneElement(root); if (el) await setComboBoxValue(el, data.l3); }
         } catch (err) { console.error('Lỗi khi paste:', err); }
+        finally { endLabelPaste(); }
     }
 
     // ==================== ADD-ON: PASTE ALL EPISODES ====================
@@ -104,6 +106,7 @@ import { CONFIG, setAllButtonsDisabled, normalizeText, getCurrentSegmentRoot, ge
         const originalText = btnPasteAll ? btnPasteAll.innerHTML : '';
         let pastedCount = 0;
 
+        beginLabelPaste();
         try {
             if (btnPasteAll) {
                 btnPasteAll.disabled = true;
@@ -146,6 +149,7 @@ import { CONFIG, setAllButtonsDisabled, normalizeText, getCurrentSegmentRoot, ge
             console.error('Lỗi khi Paste All:', err);
             if (btnPasteAll) btnPasteAll.innerHTML = '❌ Error';
         } finally {
+            endLabelPaste();
             if (btnPasteAll) {
                 setTimeout(() => {
                     btnPasteAll.innerHTML = originalText;
