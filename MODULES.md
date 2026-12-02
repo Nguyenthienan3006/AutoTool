@@ -6,15 +6,14 @@ The original `AutoV20.js` is unchanged. The new entry point is `common.js`.
 
 - [`video-playback-speed.js`](./modules/video-playback-speed.js) — thêm nút
   tốc độ video 10x, 16x và phím tắt giữ Ctrl+Shift để tạm chạy 10x.
-- [`video-timeline-marks.js`](./modules/video-timeline-marks.js) — nhấn Alt để
-  đánh dấu thời điểm video trên thước thời gian và thanh tổng quan.
+- [`video-timeline-marks.js`](./modules/video-timeline-marks.js) — nhấn Alt hoặc
+  phím `,` / `.` để tạo dấu People / Face trên timeline.
 - [`episode-ai-autofill.js`](./modules/episode-ai-autofill.js) — dùng Gemini
   phân tích mô tả và Fill All cho các episode.
 - [`episode-copy-paste-l3.js`](./modules/episode-copy-paste-l3.js) — sao chép,
-  dán dữ liệu episode (bao gồm 5 lựa chọn Yes/No trong In this episode) và
+  dán dữ liệu episode (không bao gồm 5 lựa chọn Yes/No trong In this episode) và
   điền một trường được chọn cho episode hiện tại hoặc tất cả episode.
-  Các lựa chọn chưa chọn khi copy sẽ
-  không thay đổi ở episode đích; dữ liệu copy cũ vẫn dùng được.
+  Dữ liệu clipboard cũ vẫn dùng được, nhưng các lựa chọn Yes/No trong đó bị bỏ qua.
 - [`episode-label-suggestions.js`](./modules/episode-label-suggestions.js) —
   gợi ý nhãn dựa trên L1 và Business từ dữ liệu đã thu thập; tạm ẩn khi Paste
   hoặc Paste All đang chạy.
@@ -41,7 +40,7 @@ to disable it, then publish the changes and reload the TBrain page.
 | Setting | Feature |
 | --- | --- |
 | `videoPlaybackSpeed` | 10x/16x buttons and Ctrl+Shift shortcut |
-| `videoTimelineMarks` | Alt to mark video times on the timeline |
+| `videoTimelineMarks` | Alt or `,` to mark video times on the timeline |
 | `aiAutofill` | Gemini batch Fill All |
 | `copyPasteL3` | Episode copy, paste and L3 controls |
 | `labelSuggestions` | Label suggestions based on L1 and Business |
@@ -117,31 +116,34 @@ Nút Setting bên cạnh chuyển Indoor ↔ Outdoor; nếu chưa chọn thì b�
 
 ## Đánh dấu video
 
-Nhấn và thả riêng **Alt** khi không nhập nội dung để thêm dấu vàng ở thời điểm
-thả phím. Tổ hợp Alt với phím khác không tạo dấu; phím P trở lại chức năng gốc.
-Dấu
-hiển thị trên thanh tổng quan và thước thời gian khi nằm trong vùng đang xem;
-dấu không cản thao tác tua, nhấp đúp tại vị trí dấu để xóa (có thể đồng thời tua video).
-Dấu lưu trong trình duyệt theo task và phiên video, tồn tại
-sau khi tải lại trang, nhưng không đồng bộ giữa các trình duyệt.
-Nút **Dấu** cạnh Keyboard shortcuts mở danh sách phía trên, hiển thị số lượng và thời gian từng dấu
-(tính bằng giây), cho phép xóa từng dấu hoặc xác nhận xóa tất cả.
+Nhấn và thả riêng **Alt** để thêm dấu Face màu vàng; nhấn **`,`** để thêm dấu
+People màu xanh lá nhạt và chọn People Yes; nhấn **`.`** để thêm dấu Face màu
+vàng và chọn Face / PII Yes. Tổ hợp Alt với phím khác không tạo dấu. Trên trang
+episode, phím **K** bị vô hiệu hóa ngoài các ô nhập liệu.
 
-## Standalone AutoV23
+Dấu hiển thị trên thanh tổng quan và thước thời gian khi nằm trong vùng đang xem;
+dấu không cản thao tác tua, nhấp đúp tại vị trí dấu để xóa. Dấu lưu theo task và
+phiên video, tồn tại sau khi tải lại trang. Nút **Dấu** mở menu có danh sách
+People bên trái và Face / PII bên phải; mỗi danh sách đánh số riêng và chỉ hiển
+thị thời gian định dạng như `1:51:20`.
 
-`AutoV23.js` is generated from `common.js` and all its modules and runs as a
-single classic script; it does not fetch `common.js` or the module files. You
-can paste the entire file into the browser console. After changing the source,
-rebuild it with esbuild 0.25.12:
+## Standalone AutoV24
+
+`AutoV24.js` is generated from `common.js` and all its modules and runs as a
+single classic script; it does not fetch `common.js` or the module files. V23
+remains unchanged; V24 adds typed People/Face marks, skips the five Yes/No fields
+during Copy/Paste, and disables the K shortcut on episode pages. You can paste
+the entire file into the browser console. After changing the source, rebuild V24
+with esbuild 0.25.12:
 
 ```text
-npx esbuild@0.25.12 common.js --bundle --format=iife --target=es2020 --outfile=AutoV23.js --banner:js="// Generated from common.js and modules/ with esbuild 0.25.12. Do not edit directly."
+npx esbuild@0.25.12 common.js --bundle --format=iife --target=es2020 --outfile=AutoV24.js --banner:js="// Generated from common.js and modules/ with esbuild 0.25.12. Do not edit directly."
 ```
 
-Commit and publish `AutoV23.js` before using this bookmarklet:
+Commit and publish `AutoV24.js` before using this bookmarklet:
 
 ```text
-javascript:(function(){if(window._tbLoaded){console.log('Already loaded');return;}window._tbLoaded=true;var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/gh/Nguyenthienan3006/AutoTool@main/AutoV23.js';s.onerror=function(){window._tbLoaded=false;console.error('Không tải được tool');};document.head.appendChild(s);})();
+javascript:(function(){if(window._tbLoaded){console.log('Already loaded');return;}window._tbLoaded=true;var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/gh/Nguyenthienan3006/AutoTool@main/AutoV24.js';s.onerror=function(){window._tbLoaded=false;console.error('Không tải được tool');};document.head.appendChild(s);})();
 ```
 
 jsDelivr may still cache the file; a commit-specific CDN URL can be used after
@@ -159,9 +161,10 @@ For suggestion and Paste integration, open
 For Work overview and its chart, open
 `http://127.0.0.1:18743/tests/work-overview.html`; this uses mocked API data.
 For the standalone bundle, open
-`http://127.0.0.1:18743/tests/standalone-smoke.html?v23&console`; this disables
-Auto-Fetch, blocks API requests, and executes V23 like a console paste. Append
-`?modular` instead to test `common.js` with the same fixture. For the field
+`http://127.0.0.1:18743/tests/standalone-smoke.html?v24&console`; this disables
+Auto-Fetch, blocks API requests, and executes V24 like a console paste. Use
+`?v23&console` to verify the unchanged V23 bundle, or `?modular` to test
+`common.js` with the same fixture. For the field
 selector and fill actions, open `http://127.0.0.1:18743/tests/fill-fields.html`.
 For the video flag shortcuts, open
 `http://127.0.0.1:18743/tests/flag-shortcuts.html`.

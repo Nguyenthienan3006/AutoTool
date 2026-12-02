@@ -10,7 +10,9 @@
     const modular = new URLSearchParams(location.search).has('modular');
     const consoleMode = new URLSearchParams(location.search).has('console');
     const params = new URLSearchParams(location.search);
-    const version = params.has('v23') ? 'AutoV23.js' : params.has('v22') ? 'AutoV22.js' : 'AutoV21.js';
+    const version = params.has('v24') ? 'AutoV24.js' : params.has('v23') ? 'AutoV23.js' : params.has('v22') ? 'AutoV22.js' : 'AutoV21.js';
+    const hasV23Features = version === 'AutoV23.js' || version === 'AutoV24.js';
+    const skipsFlagCopyPaste = version === 'AutoV24.js' || modular;
     window.setTimeout = (...args) => { const id = originalSetTimeout(...args); timers.push(id); return id; };
     window.setInterval = (...args) => { const id = originalSetInterval(...args); timers.push(id); return id; };
     const names = ['faces_or_pii', 'locomotion', 'vehicles', 'bystanders', 'hands_out_of_frame'];
@@ -24,11 +26,15 @@
     try {
         localStorage.setItem('tb_fetch_active_state', 'false');
         localStorage.setItem('tb_fetch_schedule', '{"enabled":false,"ranges":[]}');
-        if (version === 'AutoV23.js' || modular) {
+        if (hasV23Features || modular) {
             history.replaceState(null, '', '/tasks/standalone-test');
-            const key = 'tb_video_marks_v1:' + JSON.stringify(['standalone-test', '/fixture/']);
+            const markIdentity = JSON.stringify(['standalone-test', '/fixture/']);
+            const key = `tb_video_marks_v${version === 'AutoV24.js' || modular ? 2 : 1}:` + markIdentity;
+            const legacyMarkKey = 'tb_video_marks_v1:' + markIdentity;
             saved.set(key, localStorage.getItem(key));
+            if (legacyMarkKey !== key) saved.set(legacyMarkKey, localStorage.getItem(legacyMarkKey));
             localStorage.removeItem(key);
+            if (legacyMarkKey !== key) localStorage.removeItem(legacyMarkKey);
             const bench = document.querySelector('[data-testid="episode-bench"]');
             const video = document.createElement('video');
             Object.defineProperties(video, {
@@ -105,7 +111,7 @@
             assert(document.querySelector('[data-testid="activity"]').value === 'updated-id', 'Activity / ID fill failed');
             document.querySelector('[data-testid="activity"]').value = 'box-picking';
         }
-        if (version === 'AutoV23.js' || modular) {
+        if (hasV23Features || modular) {
             const shortcuts = document.querySelectorAll('[data-tb-flag]');
             assert(shortcuts.length === 5, 'Five flag shortcuts missing');
             shortcuts[0].click();
@@ -121,31 +127,65 @@
             document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Alt', altKey: true, bubbles: true }));
             document.body.dispatchEvent(new KeyboardEvent('keyup', { key: 'Alt', bubbles: true }));
             assert(document.querySelectorAll('[data-tb-video-mark]').length === 2, 'Alt did not create timeline and overview marks');
-            assert(Math.abs(parseFloat(document.querySelector('[data-testid="time-ruler"] [data-tb-video-mark]').style.left) - 25) < 0.01, 'V23 marker position incorrect');
+            assert(Math.abs(parseFloat(document.querySelector('[data-testid="time-ruler"] [data-tb-video-mark]').style.left) - 25) < 0.01, 'Timeline marker position incorrect');
+            if (version === 'AutoV24.js') {
+                const commaEvent = new KeyboardEvent('keydown', { key: ',', bubbles: true, cancelable: true });
+                document.body.dispatchEvent(commaEvent);
+                assert(commaEvent.defaultPrevented && document.querySelectorAll('[data-tb-video-mark]').length === 4, 'Comma did not create timeline and overview marks');
+                assert(group.querySelector('[data-testid="flag-bystanders-yes"]').getAttribute('aria-pressed') === 'true', 'Comma did not select People Yes');
+                assert(getComputedStyle(document.querySelector('[data-tb-video-mark-type="people"] > span')).backgroundColor === 'rgb(134, 239, 172)', 'People mark was not light green');
+                const periodEvent = new KeyboardEvent('keydown', { key: '.', bubbles: true, cancelable: true });
+                document.body.dispatchEvent(periodEvent);
+                assert(periodEvent.defaultPrevented && document.querySelectorAll('[data-tb-video-mark]').length === 6, 'Period did not create timeline and overview marks');
+                assert(group.querySelector('[data-testid="flag-faces_or_pii-yes"]').getAttribute('aria-pressed') === 'true', 'Period did not select Face / PII Yes');
+                assert(getComputedStyle(document.querySelector('[data-testid="time-ruler"] [data-tb-video-mark-type="face"] > span')).backgroundColor === 'rgb(250, 204, 21)', 'Face mark was not yellow');
+            }
+            const kEvent = new KeyboardEvent('keydown', { key: 'k', bubbles: true, cancelable: true });
+            document.body.dispatchEvent(kEvent);
+            assert(kEvent.defaultPrevented === (version === 'AutoV24.js'), 'K shortcut state did not match the selected version');
+            if (version === 'AutoV24.js') {
+                const inputKEvent = new KeyboardEvent('keydown', { key: 'k', bubbles: true, cancelable: true });
+                document.getElementById('tb-l3-custom-input').dispatchEvent(inputKEvent);
+                assert(!inputKEvent.defaultPrevented, 'K was blocked while typing');
+            }
             const markToggle = document.querySelector('[data-tb-marks-toggle]');
-            assert(markToggle?.textContent === 'Dấu (1)', 'Mark count missing');
+            const expectedMarkCount = version === 'AutoV24.js' ? 3 : 1;
+            assert(markToggle?.textContent === `Dấu (${expectedMarkCount})`, 'Mark count missing');
             markToggle.click();
             const markPanel = document.querySelector('[data-tb-marks-panel]');
-            assert(!markPanel.hidden && markPanel.textContent.includes('25.00 giây'), 'Mark list missing time');
+            if (version === 'AutoV24.js') {
+                assert(markPanel.textContent.includes('People') && markPanel.textContent.includes('Face / PII'), 'Typed mark columns missing');
+                assert(!markPanel.hidden && markPanel.textContent.includes('1. 0:25') && !markPanel.textContent.includes('giây'), 'Mark time format is incorrect');
+                assert(markPanel.querySelectorAll('[data-tb-mark-delete]').length === 3, 'Comma or period mark missing from list');
+                markPanel.querySelector('[data-tb-mark-delete="2"]').click();
+                assert(markToggle.textContent === 'Dấu (2)' && document.querySelectorAll('[data-tb-video-mark]').length === 4, 'Period mark delete failed');
+                markPanel.querySelector('[data-tb-mark-delete="1"]').click();
+                assert(markToggle.textContent === 'Dấu (1)' && document.querySelectorAll('[data-tb-video-mark]').length === 2, 'Comma mark delete failed');
+            } else {
+                assert(!markPanel.hidden && markPanel.textContent.includes('25.00 giây'), 'Mark list missing time');
+            }
             markPanel.querySelector('[data-tb-mark-delete]').click();
             assert(markToggle.textContent === 'Dấu (0)' && !document.querySelector('[data-tb-video-mark]'), 'Mark list delete failed');
         }
 
         setFlags('yes');
         document.getElementById('tb-inject-copy').click();
+        if (skipsFlagCopyPaste) {
+            assert(!Object.prototype.hasOwnProperty.call(JSON.parse(localStorage.getItem('tbHelperSegmentClipboard')), 'episodeFlags'), 'Copy included the five Yes/No fields');
+        }
         document.querySelector('textarea').value = 'changed';
         setFlags('no');
         document.getElementById('tb-inject-paste').click();
         await wait(100);
         assert(document.querySelector('textarea').value === 'Copied description', 'Paste lost description');
-        assert(names.every(name => group.querySelector(`[data-testid="flag-${name}-yes"]`).getAttribute('aria-pressed') === 'true'), 'Paste lost flags');
+        assert(names.every(name => (group.querySelector(`[data-testid="flag-${name}-yes"]`).getAttribute('aria-pressed') === 'true') === !skipsFlagCopyPaste), 'Paste did not preserve the expected Yes/No behavior');
         document.getElementById('tb-inject-paste-all').click();
         for (let i = 0; i < 100 && document.getElementById('tb-inject-paste-all').disabled; i++) await wait(50);
-        assert(visits === 2 && snapshots.length === 1 && snapshots[0], 'Paste All lost flags on first episode');
-        assert(names.every(name => group.querySelector(`[data-testid="flag-${name}-yes"]`).getAttribute('aria-pressed') === 'true'), 'Paste All lost flags on last episode');
+        assert(visits === 2 && snapshots.length === 1 && snapshots[0] === !skipsFlagCopyPaste, 'Paste All changed Yes/No fields on first episode');
+        assert(names.every(name => (group.querySelector(`[data-testid="flag-${name}-yes"]`).getAttribute('aria-pressed') === 'true') === !skipsFlagCopyPaste), 'Paste All changed Yes/No fields on last episode');
         const loadedModules = performance.getEntriesByType('resource').some(entry => entry.name.includes('/modules/'));
         assert(modular ? loadedModules : !loadedModules, modular ? 'Modular entry did not load modules' : 'Bundle loaded external modules');
-        result.textContent = `PASS: ${consoleMode ? 'console' : modular ? 'modular' : 'standalone'} startup, modules, Paste, Paste All, module requests verified`;
+        result.textContent = `PASS: ${consoleMode ? 'console' : modular ? 'modular' : 'standalone'} startup, marking, Paste, Paste All, module requests verified`;
         result.dataset.status = 'pass';
     } catch (error) {
         result.textContent = `FAIL: ${error.message}`;

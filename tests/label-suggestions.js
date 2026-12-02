@@ -43,7 +43,6 @@ function assertFlags(values, message) {
 }
 const copiedFlags = { faces_or_pii: 'yes', locomotion: 'no', vehicles: 'yes', bystanders: 'no' };
 const destinationFlags = { faces_or_pii: 'no', locomotion: 'yes', vehicles: 'yes', bystanders: 'yes', hands_out_of_frame: 'yes' };
-const pastedFlags = { ...copiedFlags, bystanders: 'yes', hands_out_of_frame: 'yes' };
 const saved = new Map(keys.map(key => [key, localStorage.getItem(key)]));
 const originalFetch = window.fetch;
 const originalUrl = location.href;
@@ -100,6 +99,7 @@ try {
     setFlags(copiedFlags);
     runCopySegment();
     assertFlags(copiedFlags, 'Copy changed flags');
+    assert(!Object.prototype.hasOwnProperty.call(JSON.parse(localStorage.getItem('tbHelperSegmentClipboard')), 'episodeFlags'), 'Copy included the five Yes/No fields');
     desc.value = '';
     activity.value = '';
     setFlags(destinationFlags);
@@ -110,7 +110,7 @@ try {
     await single;
     assert(popup.hidden && !isLabelPasteActive(), 'Paste left suggestions open or suppression active');
     assert(desc.value === 'Copied description' && activity.value === 'box-picking', 'Paste lost copied values');
-    assertFlags(pastedFlags, 'Paste did not preserve flags');
+    assertFlags(destinationFlags, 'Paste changed the five Yes/No fields');
 
     desc.focus();
     desc.dispatchEvent(new Event('input', { bubbles: true }));
@@ -121,7 +121,7 @@ try {
     await firstPaste;
     assert(isLabelPasteActive() && popup.hidden, 'Overlapping Paste ended suppression too early');
     await secondPaste;
-    assertFlags(pastedFlags, 'Repeated Paste toggled selected flags');
+    assertFlags(destinationFlags, 'Repeated Paste changed the five Yes/No fields');
     assert(!isLabelPasteActive() && popup.hidden, 'Overlapping Paste left suppression active');
     desc.dispatchEvent(new Event('input', { bubbles: true }));
     assert(!popup.hidden, 'Suggestions did not reopen after overlapping Paste');
@@ -147,8 +147,8 @@ try {
     assert(!openedDuringSwitch, 'Episode switch reopened suggestions during Paste All');
     assert(popup.hidden && !isLabelPasteActive(), 'Paste All left suggestions open or suppression active');
     assert(desc.value === 'Copied description' && activity.value === 'box-picking', 'Paste All lost copied values');
-    assertFlags(pastedFlags, 'Paste All lost flags on last episode');
-    assert(episodeFlagSnapshots.length === 1 && episodeFlagSnapshots[0].every((value, index) => value === pastedFlags[flagNames[index]]), 'Paste All lost flags on previous episode');
+    assertFlags(destinationFlags, 'Paste All changed the five Yes/No fields on last episode');
+    assert(episodeFlagSnapshots.length === 1 && episodeFlagSnapshots[0].every((value, index) => value === destinationFlags[flagNames[index]]), 'Paste All changed the five Yes/No fields on previous episode');
 
     const allFlags = { ...copiedFlags, hands_out_of_frame: 'no' };
     setFlags(allFlags);
@@ -156,13 +156,13 @@ try {
     const reloadedCopy = await import('../modules/episode-copy-paste-l3.js?reload-test');
     setFlags(destinationFlags);
     await reloadedCopy.runPasteSegment();
-    assertFlags({ ...allFlags, bystanders: 'yes' }, 'Reloaded clipboard lost flags');
+    assertFlags(destinationFlags, 'Reloaded clipboard changed the five Yes/No fields');
 
-    localStorage.setItem('tbHelperSegmentClipboard', JSON.stringify({ description: 'Old clipboard' }));
+    localStorage.setItem('tbHelperSegmentClipboard', JSON.stringify({ description: 'Old clipboard', episodeFlags: copiedFlags }));
     const legacyCopy = await import('../modules/episode-copy-paste-l3.js?legacy-test');
     setFlags(destinationFlags);
     await legacyCopy.runPasteSegment();
-    assertFlags(destinationFlags, 'Old clipboard changed flags');
+    assertFlags(destinationFlags, 'Legacy clipboard changed the five Yes/No fields');
 
     desc.focus();
     desc.dispatchEvent(new Event('input', { bubbles: true }));
@@ -175,7 +175,7 @@ try {
     const record = window.tbLabelTool.data().find(item => item.taskId === 'collected');
     assert(collected.fetched === 1 && record?.l1 === 'Retail' && record.biz === 'Shop A', 'Collect Data lost task group');
     assert(record.rows[0].desc === 'Collected description', 'Collect Data lost episode labels');
-    result.textContent = 'PASS: L1/Business, Paste, Paste All, normal input, apply and collect';
+    result.textContent = 'PASS: L1/Business, Paste, Paste All, Yes/No exclusion, normal input, apply and collect';
     result.dataset.status = 'pass';
 } catch (error) {
     result.textContent = `FAIL: ${error.message}`;

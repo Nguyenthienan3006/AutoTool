@@ -6,6 +6,12 @@
     <div contenteditable="true" id="editing"></div>
     <div style="overflow:hidden;margin-top:100px;padding-top:40px"><div data-testid="episode-bench">
         <div data-testid="bench-tools"><span><div><button type="button" data-testid="bench-shortcuts">Keyboard shortcuts</button></div></span></div>
+        <div data-testid="episode-flags">
+            <button type="button" data-testid="flag-faces_or_pii-yes" aria-pressed="false">Face / PII Yes</button>
+            <button type="button" data-testid="flag-faces_or_pii-no" aria-pressed="false">Face / PII No</button>
+            <button type="button" data-testid="flag-bystanders-yes" aria-pressed="false">People Yes</button>
+            <button type="button" data-testid="flag-bystanders-no" aria-pressed="false">People No</button>
+        </div>
         <video data-testid="mosaic-video-top_left"></video>
         <div data-testid="overview-navigator" style="position:relative;width:1000px;height:24px">
             <div class="pointer-events-none" style="left:0px;width:5%"></div>
