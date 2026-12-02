@@ -43,7 +43,7 @@ function assertFlags(values, message) {
 }
 const copiedFlags = { faces_or_pii: 'yes', locomotion: 'no', vehicles: 'yes', bystanders: 'no' };
 const destinationFlags = { faces_or_pii: 'no', locomotion: 'yes', vehicles: 'yes', bystanders: 'yes', hands_out_of_frame: 'yes' };
-const pastedFlags = { ...copiedFlags, hands_out_of_frame: 'yes' };
+const pastedFlags = { ...copiedFlags, bystanders: 'yes', hands_out_of_frame: 'yes' };
 const saved = new Map(keys.map(key => [key, localStorage.getItem(key)]));
 const originalFetch = window.fetch;
 const originalUrl = location.href;
@@ -156,7 +156,7 @@ try {
     const reloadedCopy = await import('../modules/episode-copy-paste-l3.js?reload-test');
     setFlags(destinationFlags);
     await reloadedCopy.runPasteSegment();
-    assertFlags(allFlags, 'Reloaded clipboard lost flags');
+    assertFlags({ ...allFlags, bystanders: 'yes' }, 'Reloaded clipboard lost flags');
 
     localStorage.setItem('tbHelperSegmentClipboard', JSON.stringify({ description: 'Old clipboard' }));
     const legacyCopy = await import('../modules/episode-copy-paste-l3.js?legacy-test');

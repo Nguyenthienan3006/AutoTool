@@ -4,6 +4,7 @@
     // Change true to false to disable a feature, then publish the updated file.
     const features = Object.freeze({
         videoPlaybackSpeed: true,
+        videoTimelineMarks: true,
         aiAutofill: true,
         copyPasteL3: true,
         labelSuggestions: true,
@@ -18,8 +19,9 @@
     (async () => {
         const needsToolbar = features.aiAutofill || features.copyPasteL3 ||
             features.autoFetch || features.earningsReport;
-        const [video, ai, copy, suggestions, fetchModule, report, workOverview, rework, toolbar, auth] = await Promise.all([
+        const [video, marks, ai, copy, suggestions, fetchModule, report, workOverview, rework, toolbar, auth] = await Promise.all([
             features.videoPlaybackSpeed ? import('./modules/video-playback-speed.js') : null,
+            features.videoTimelineMarks ? import('./modules/video-timeline-marks.js') : null,
             features.aiAutofill ? import('./modules/episode-ai-autofill.js') : null,
             features.copyPasteL3 ? import('./modules/episode-copy-paste-l3.js') : null,
             features.labelSuggestions ? import('./modules/episode-label-suggestions.js') : null,
@@ -35,6 +37,7 @@
         started = true;
         if (auth) auth.startAuthCapture();
         if (video) video.startVideoPlaybackSpeed();
+        if (marks) marks.startVideoTimelineMarks();
         if (suggestions) suggestions.startEpisodeLabelSuggestions();
         if (report) report.startEarningsReportDetails();
         if (workOverview) workOverview.startWorkOverviewCharts();

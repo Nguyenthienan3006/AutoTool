@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Episode flag shortcuts test</title></head>
+<body>
+    <header><div class="ml-auto"><button data-testid="theme-toggle">Theme</button></div></header>
+    <div data-testid="episode-bench">
+        <div data-bench-layout="wide">
+            <button type="button" class="bg-selected" data-testid="episode-index-row-0">Episode 1</button>
+            <div data-testid="overview-navigator"><div data-selected="true" style="left:25%;width:5%"></div></div>
+            <div id="player"><div id="video">Video</div><div data-testid="episode-transport"></div></div>
+            <section data-testid="episode-inspector">
+                <div data-testid="label-collection-setting"><button type="button" aria-pressed="false">Indoor</button><button type="button" aria-pressed="false">Outdoor</button></div>
+                <div data-testid="episode-flags"></div>
+            </section>
+        </div>
+    </div>
+    <pre id="result">Running...</pre>
+    <script type="module" src="flag-shortcuts.js"></script>
+</body>
+</html>

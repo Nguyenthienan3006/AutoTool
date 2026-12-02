@@ -5,14 +5,18 @@
     <header><div class="ml-auto"><button data-testid="theme-toggle">Theme</button></div></header>
     <nav><div><button data-testid="nav-my-projects">My projects</button></div></nav>
     <div data-testid="user-menu"><button data-testid="user-menu-logout">Logout</button></div>
-    <div data-testid="transport-rates"><button aria-pressed="true">1x</button></div>
-    <form>
-        <button type="button" data-testid="episode-index-row-0">Episode 1</button>
-        <button type="button" data-testid="episode-index-row-1">Episode 2</button>
-        <textarea data-testid="label-task-description">Copied description</textarea>
-        <input data-testid="activity" value="box-picking">
-        <div data-testid="episode-flags"></div>
-    </form>
+    <div data-testid="episode-bench">
+        <div data-testid="bench-tools"><span><div><button type="button" data-testid="bench-shortcuts">Keyboard shortcuts</button></div></span></div>
+        <div><div>Video</div><div data-testid="episode-transport"><div data-testid="transport-rates"><button aria-pressed="true">1x</button></div></div></div>
+        <form>
+            <button type="button" data-testid="episode-index-row-0">Episode 1</button>
+            <button type="button" data-testid="episode-index-row-1">Episode 2</button>
+            <textarea data-testid="label-task-description">Copied description</textarea>
+            <input data-testid="activity" value="box-picking">
+            <div data-testid="label-collection-setting"><button type="button" aria-pressed="false">Indoor</button><button type="button" aria-pressed="false">Outdoor</button></div>
+            <div data-testid="episode-flags"></div>
+        </form>
+    </div>
     <pre id="result">Running...</pre>
     <script src="standalone-smoke.js"></script>
 </body>

@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Video timeline marks test</title></head>
+<body>
+    <input id="typing">
+    <div contenteditable="true" id="editing"></div>
+    <div style="overflow:hidden;margin-top:100px;padding-top:40px"><div data-testid="episode-bench">
+        <div data-testid="bench-tools"><span><div><button type="button" data-testid="bench-shortcuts">Keyboard shortcuts</button></div></span></div>
+        <video data-testid="mosaic-video-top_left"></video>
+        <div data-testid="overview-navigator" style="position:relative;width:1000px;height:24px">
+            <div class="pointer-events-none" style="left:0px;width:5%"></div>
+            <div class="pointer-events-none" style="right:0px;width:5%"></div>
+        </div>
+        <div data-testid="time-ruler" style="position:relative;width:1000px;height:28px">
+            <div style="left:20%"><span class="font-mono">0:20</span></div>
+            <div style="left:80%"><span class="font-mono">1:20</span></div>
+        </div></div>
+    </div>
+    <pre id="result">Running...</pre>
+    <script type="module" src="video-timeline-marks.js"></script>
+</body>
+</html>

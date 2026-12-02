@@ -1,4 +1,4 @@
-import { CONFIG, beginLabelPaste, endLabelPaste, setAllButtonsDisabled, normalizeText, getCurrentSegmentRoot, getDescriptionElement,
+import { CONFIG, beginLabelPaste, endLabelPaste, isLabelPasteActive, setAllButtonsDisabled, normalizeText, getCurrentSegmentRoot, getDescriptionElement,
     getActivityElement, getSkillGroupElement, getSceneElement, setNativeValue,
     clickOptionByText, sleep, setComboBoxValue } from './episode-label-fields.js';
     const CLIPBOARD_KEY = 'tbHelperSegmentClipboard';
@@ -9,6 +9,194 @@ import { CONFIG, beginLabelPaste, endLabelPaste, setAllButtonsDisabled, normaliz
     const DIFFICULTY_NAMES = ['Easy', 'Medium', 'Hard'];
     const COLLECTION_SETTINGS = ['Indoor', 'Outdoor'];
     const EPISODE_FLAGS = ['faces_or_pii', 'locomotion', 'vehicles', 'bystanders', 'hands_out_of_frame'];
+    const FLAG_SHORTCUTS = [
+        ['faces_or_pii', 'Faces / PII'],
+        ['locomotion', 'Moving'],
+        ['vehicles', 'Vehicles'],
+        ['bystanders', 'People'],
+        ['hands_out_of_frame', 'Hands out']
+    ];
+    const defaultFlagStates = new WeakMap();
+    const faceClickVersions = new WeakMap();
+    let flagDependencyListenerStarted = false;
+
+    function selectedEpisodeKey(bench) {
+        const selected = bench.querySelector('[data-testid^="episode-index-row-"].bg-selected, [data-testid^="episode-index-row-"][aria-selected="true"], [data-testid^="episode-index-row-"][aria-current="true"]');
+        if (selected) return `${location.pathname}:${selected.dataset.testid}`;
+        const segment = bench.querySelector('[data-testid="overview-navigator"] [data-selected="true"]');
+        return segment?.style.left && segment.style.width ?
+            `${location.pathname}:overview:${segment.style.left}:${segment.style.width}` : '';
+    }
+
+    function applyInitialFlagDefaults(bench, flags) {
+        const key = selectedEpisodeKey(bench);
+        if (!key || isLabelPasteActive()) return;
+        let state = defaultFlagStates.get(bench);
+        if (!state || state.key !== key) {
+            state = { key, started: Date.now(), done: new Set(), pending: null };
+            defaultFlagStates.set(bench, state);
+            return;
+        }
+        if (Date.now() - state.started < 500) return;
+        if (state.pending) {
+            const yes = flags.querySelector(`[data-testid="flag-${state.pending.flag}-yes"]`);
+            const no = flags.querySelector(`[data-testid="flag-${state.pending.flag}-no"]`);
+            if (yes?.getAttribute('aria-pressed') !== 'true' && no?.getAttribute('aria-pressed') !== 'true') {
+                if (Date.now() - state.pending.at < 2000) return;
+                console.warn(`[TBRAIN] Không thể tự chọn No cho ${state.pending.flag}.`);
+            }
+            state.done.add(state.pending.flag);
+            state.pending = null;
+        }
+        for (const flag of EPISODE_FLAGS) {
+            if (state.done.has(flag)) continue;
+            const yes = flags.querySelector(`[data-testid="flag-${flag}-yes"]`);
+            const no = flags.querySelector(`[data-testid="flag-${flag}-no"]`);
+            if (!yes || !no || yes.disabled || no.disabled) continue;
+            if (yes.getAttribute('aria-pressed') === 'true' || no.getAttribute('aria-pressed') === 'true') {
+                state.done.add(flag);
+                continue;
+            }
+            state.pending = { flag, at: Date.now() };
+            no.click();
+            return;
+        }
+    }
+
+    function startFlagDependencyListener() {
+        if (flagDependencyListenerStarted) return;
+        flagDependencyListenerStarted = true;
+        document.addEventListener('click', event => {
+            const target = event.target instanceof Element && event.target.closest('[data-testid="flag-faces_or_pii-yes"], [data-testid="flag-faces_or_pii-no"]');
+            const bench = target?.closest('[data-testid="episode-bench"]');
+            const key = bench && selectedEpisodeKey(bench);
+            if (!target || target.disabled || !key) return;
+            const version = (faceClickVersions.get(bench) || 0) + 1;
+            faceClickVersions.set(bench, version);
+            if (target.dataset.testid !== 'flag-faces_or_pii-yes' || target.getAttribute('aria-pressed') === 'true') return;
+            let attempts = 0;
+            const syncPeople = () => {
+                if (!bench.isConnected || selectedEpisodeKey(bench) !== key || faceClickVersions.get(bench) !== version) return;
+                const flags = bench.querySelector('[data-testid="episode-flags"]');
+                const face = flags?.querySelector('[data-testid="flag-faces_or_pii-yes"]');
+                if (face?.getAttribute('aria-pressed') !== 'true' || isLabelPasteActive()) {
+                    if (++attempts < 20) setTimeout(syncPeople, 100);
+                    return;
+                }
+                const people = flags.querySelector('[data-testid="flag-bystanders-yes"]');
+                if (!people || people.disabled) {
+                    console.warn('[TBRAIN] Không thể tự chọn People: Yes vì nút không tồn tại hoặc bị khóa.');
+                } else if (people.getAttribute('aria-pressed') !== 'true') {
+                    people.click();
+                }
+            };
+            setTimeout(syncPeople, 100);
+        }, true);
+    }
+
+    function updateShortcutButton(button, text, title, disabled, color) {
+        const display = `${text}:${title}:${disabled}:${color}`;
+        if (button.dataset.state === display) return;
+        button.dataset.state = display;
+        button.textContent = text;
+        button.title = title;
+        button.setAttribute('aria-label', title);
+        button.disabled = disabled;
+        button.style.backgroundColor = color;
+        button.style.color = '#fff';
+        button.style.opacity = disabled ? '0.5' : '1';
+        button.style.cursor = disabled ? 'not-allowed' : 'pointer';
+    }
+
+    function getSettingButtons(bench) {
+        const group = bench.querySelector('[data-testid="label-collection-setting"]');
+        const buttons = group ? Array.from(group.querySelectorAll('button')) : [];
+        return {
+            group,
+            indoor: buttons.find(button => normalizeText(button.textContent) === 'indoor'),
+            outdoor: buttons.find(button => normalizeText(button.textContent) === 'outdoor')
+        };
+    }
+
+    function syncEpisodeFlagShortcuts() {
+        startFlagDependencyListener();
+        document.querySelectorAll('[data-testid="episode-bench"]').forEach(bench => {
+            const transport = bench.querySelector('[data-testid="episode-transport"]');
+            const player = transport?.parentElement;
+            const flags = bench.querySelector('[data-testid="episode-flags"]');
+            let shortcuts = bench.querySelector('[data-tb-flag-shortcuts]');
+            if (!player || !flags) {
+                if (shortcuts) shortcuts.remove();
+                return;
+            }
+            applyInitialFlagDefaults(bench, flags);
+            if (!shortcuts || shortcuts.parentElement !== player) {
+                if (shortcuts) shortcuts.remove();
+                shortcuts = document.createElement('div');
+                shortcuts.dataset.tbFlagShortcuts = '';
+                shortcuts.style.cssText = 'display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px;flex-shrink:0;';
+                FLAG_SHORTCUTS.forEach(([flag, label]) => {
+                    const button = document.createElement('button');
+                    button.type = 'button';
+                    button.dataset.tbFlag = flag;
+                    button.style.cssText = 'border:1px solid #64748b;border-radius:4px;padding:3px 6px;font-size:11px;font-weight:600;cursor:pointer;';
+                    button.addEventListener('click', () => {
+                        const group = bench.querySelector('[data-testid="episode-flags"]');
+                        const yes = group?.querySelector(`[data-testid="flag-${flag}-yes"]`);
+                        const value = yes?.getAttribute('aria-pressed') === 'true' ? 'no' : 'yes';
+                        const target = group?.querySelector(`[data-testid="flag-${flag}-${value}"]`);
+                        if (!target || target.disabled) {
+                            console.warn(`[TBRAIN] Không thể chọn ${label}: nút ${value} không tồn tại hoặc bị khóa.`);
+                            syncEpisodeFlagShortcuts();
+                            return;
+                        }
+                        target.click();
+                        syncEpisodeFlagShortcuts();
+                    });
+                    shortcuts.append(button);
+                });
+                const setting = document.createElement('button');
+                setting.type = 'button';
+                setting.dataset.tbSettingShortcut = '';
+                setting.style.cssText = 'border:1px solid #64748b;border-radius:4px;padding:3px 6px;font-size:11px;font-weight:600;cursor:pointer;';
+                setting.addEventListener('click', () => {
+                    const { indoor, outdoor } = getSettingButtons(bench);
+                    const target = indoor?.getAttribute('aria-pressed') === 'true' ? outdoor : indoor;
+                    if (!indoor || !outdoor || !target || target.disabled) {
+                        console.warn('[TBRAIN] Không thể chọn Setting: nút không tồn tại hoặc bị khóa.');
+                        syncEpisodeFlagShortcuts();
+                        return;
+                    }
+                    target.click();
+                    syncEpisodeFlagShortcuts();
+                });
+                shortcuts.append(setting);
+                player.insertBefore(shortcuts, player.firstChild);
+            }
+            FLAG_SHORTCUTS.forEach(([flag, label]) => {
+                const button = shortcuts.querySelector(`[data-tb-flag="${flag}"]`);
+                const yes = flags.querySelector(`[data-testid="flag-${flag}-yes"]`);
+                const no = flags.querySelector(`[data-testid="flag-${flag}-no"]`);
+                const state = yes?.getAttribute('aria-pressed') === 'true' ? 'yes' :
+                    no?.getAttribute('aria-pressed') === 'true' ? 'no' : '';
+                const target = state === 'yes' ? no : yes;
+                const disabled = !target || target.disabled || !yes || !no;
+                updateShortcutButton(button, `${label}: ${state ? state.toUpperCase() : '—'}`,
+                    `${label}: ${state || 'chưa chọn'}; bấm để chọn ${state === 'yes' ? 'no' : 'yes'}`,
+                    disabled, state === 'yes' ? '#991b1b' : state === 'no' ? '#166534' : '#334155');
+            });
+            const { group, indoor, outdoor } = getSettingButtons(bench);
+            const state = indoor?.getAttribute('aria-pressed') === 'true' ? 'Indoor' :
+                outdoor?.getAttribute('aria-pressed') === 'true' ? 'Outdoor' :
+                    !indoor && !outdoor ? COLLECTION_SETTINGS.find(value => normalizeText(group?.textContent) === normalizeText(value)) : '';
+            const next = state === 'Indoor' ? 'Outdoor' : 'Indoor';
+            const target = next === 'Indoor' ? indoor : outdoor;
+            const disabled = !indoor || !outdoor || !target || target.disabled;
+            updateShortcutButton(shortcuts.querySelector('[data-tb-setting-shortcut]'),
+                `Setting: ${state || '—'}`, `Setting: ${state || 'chưa chọn'}; bấm để chọn ${next}`,
+                disabled, state ? '#1e40af' : '#334155');
+        });
+    }
 
     function getEpisodeFlagsGroup(root) {
         return root.querySelector('[data-testid="episode-flags"]') || document.querySelector('[data-testid="episode-flags"]');
@@ -32,6 +220,7 @@ import { CONFIG, beginLabelPaste, endLabelPaste, setAllButtonsDisabled, normaliz
 
     function setEpisodeFlags(root, flags) {
         if (!flags) return;
+        if (flags.faces_or_pii === 'yes') flags = { ...flags, bystanders: 'yes' };
         for (const flag of EPISODE_FLAGS) {
             const value = flags[flag];
             if (value !== 'yes' && value !== 'no') continue;
@@ -337,4 +526,4 @@ import { CONFIG, beginLabelPaste, endLabelPaste, setAllButtonsDisabled, normaliz
     }
 
 
-export { runFillSingleL3, runLoopFillL3, runPasteSegment, runPasteAllSegments, runCopySegment };
+export { runFillSingleL3, runLoopFillL3, runPasteSegment, runPasteAllSegments, runCopySegment, syncEpisodeFlagShortcuts };

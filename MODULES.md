@@ -2,10 +2,12 @@
 
 The original `AutoV20.js` is unchanged. The new entry point is `common.js`.
 
-## Danh sách 11 module
+## Danh sách 12 module
 
 - [`video-playback-speed.js`](./modules/video-playback-speed.js) — thêm nút
   tốc độ video 10x, 16x và phím tắt giữ Ctrl+Shift để tạm chạy 10x.
+- [`video-timeline-marks.js`](./modules/video-timeline-marks.js) — nhấn Alt để
+  đánh dấu thời điểm video trên thước thời gian và thanh tổng quan.
 - [`episode-ai-autofill.js`](./modules/episode-ai-autofill.js) — dùng Gemini
   phân tích mô tả và Fill All cho các episode.
 - [`episode-copy-paste-l3.js`](./modules/episode-copy-paste-l3.js) — sao chép,
@@ -39,6 +41,7 @@ to disable it, then publish the changes and reload the TBrain page.
 | Setting | Feature |
 | --- | --- |
 | `videoPlaybackSpeed` | 10x/16x buttons and Ctrl+Shift shortcut |
+| `videoTimelineMarks` | Alt to mark video times on the timeline |
 | `aiAutofill` | Gemini batch Fill All |
 | `copyPasteL3` | Episode copy, paste and L3 controls |
 | `labelSuggestions` | Label suggestions based on L1 and Business |
@@ -104,21 +107,41 @@ Activity / ID là cùng một trường. Difficulty nhận Easy, Medium hoặc H
 Setting nhận Indoor hoặc Outdoor; mỗi trường In this episode nhận yes hoặc no.
 L3 là lựa chọn mặc định.
 
-## Standalone AutoV22
+Khi có các lựa chọn In this episode, 5 nút tắt xuất hiện phía trên, bên phải video.
+Mỗi nút hiển thị Yes, No hoặc chưa chọn; bấm chuyển Yes/No cho episode hiện
+tại (chưa chọn sẽ chuyển thành Yes). Nút bị khóa khi lựa chọn tương ứng không
+thể chỉnh sửa.
+Khi mở episode, các trường Yes/No chưa chọn được tự điền No; các lựa chọn đã
+có được giữ nguyên. Khi chọn Faces / PII là Yes, People cũng được chọn Yes.
+Nút Setting bên cạnh chuyển Indoor ↔ Outdoor; nếu chưa chọn thì bấm chọn Indoor.
 
-`AutoV22.js` is generated from `common.js` and all its modules and runs as a
+## Đánh dấu video
+
+Nhấn và thả riêng **Alt** khi không nhập nội dung để thêm dấu vàng ở thời điểm
+thả phím. Tổ hợp Alt với phím khác không tạo dấu; phím P trở lại chức năng gốc.
+Dấu
+hiển thị trên thanh tổng quan và thước thời gian khi nằm trong vùng đang xem;
+dấu không cản thao tác tua, nhấp đúp tại vị trí dấu để xóa (có thể đồng thời tua video).
+Dấu lưu trong trình duyệt theo task và phiên video, tồn tại
+sau khi tải lại trang, nhưng không đồng bộ giữa các trình duyệt.
+Nút **Dấu** cạnh Keyboard shortcuts mở danh sách phía trên, hiển thị số lượng và thời gian từng dấu
+(tính bằng giây), cho phép xóa từng dấu hoặc xác nhận xóa tất cả.
+
+## Standalone AutoV23
+
+`AutoV23.js` is generated from `common.js` and all its modules and runs as a
 single classic script; it does not fetch `common.js` or the module files. You
 can paste the entire file into the browser console. After changing the source,
 rebuild it with esbuild 0.25.12:
 
 ```text
-npx esbuild@0.25.12 common.js --bundle --format=iife --target=es2020 --outfile=AutoV22.js --banner:js="// Generated from common.js and modules/ with esbuild 0.25.12. Do not edit directly."
+npx esbuild@0.25.12 common.js --bundle --format=iife --target=es2020 --outfile=AutoV23.js --banner:js="// Generated from common.js and modules/ with esbuild 0.25.12. Do not edit directly."
 ```
 
-Commit and publish `AutoV22.js` before using this bookmarklet:
+Commit and publish `AutoV23.js` before using this bookmarklet:
 
 ```text
-javascript:(function(){if(window._tbLoaded){console.log('Already loaded');return;}window._tbLoaded=true;var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/gh/Nguyenthienan3006/AutoTool@main/AutoV22.js';s.onerror=function(){window._tbLoaded=false;console.error('Không tải được tool');};document.head.appendChild(s);})();
+javascript:(function(){if(window._tbLoaded){console.log('Already loaded');return;}window._tbLoaded=true;var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/gh/Nguyenthienan3006/AutoTool@main/AutoV23.js';s.onerror=function(){window._tbLoaded=false;console.error('Không tải được tool');};document.head.appendChild(s);})();
 ```
 
 jsDelivr may still cache the file; a commit-specific CDN URL can be used after
@@ -136,7 +159,11 @@ For suggestion and Paste integration, open
 For Work overview and its chart, open
 `http://127.0.0.1:18743/tests/work-overview.html`; this uses mocked API data.
 For the standalone bundle, open
-`http://127.0.0.1:18743/tests/standalone-smoke.html?v22&console`; this disables
-Auto-Fetch, blocks API requests, and executes V22 like a console paste. Append
+`http://127.0.0.1:18743/tests/standalone-smoke.html?v23&console`; this disables
+Auto-Fetch, blocks API requests, and executes V23 like a console paste. Append
 `?modular` instead to test `common.js` with the same fixture. For the field
 selector and fill actions, open `http://127.0.0.1:18743/tests/fill-fields.html`.
+For the video flag shortcuts, open
+`http://127.0.0.1:18743/tests/flag-shortcuts.html`.
+For timeline marks and reload persistence, open
+`http://127.0.0.1:18743/tests/video-timeline-marks.html`.

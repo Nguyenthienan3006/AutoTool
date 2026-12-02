@@ -7,9 +7,10 @@ import { fetchSettings, POLL_MIN_STORAGE_KEY, EXCLUDED_TASK_L1_STORAGE_KEY,
 export function startToolbarKeyboardShortcuts(features, aiAutofill, copyPasteL3, earningsReport) {
     const { runLoopAllEpisodes } = aiAutofill || {};
     const { runFillSingleL3, runLoopFillL3, runPasteSegment,
-        runPasteAllSegments, runCopySegment } = copyPasteL3 || {};
+        runPasteAllSegments, runCopySegment, syncEpisodeFlagShortcuts } = copyPasteL3 || {};
     const { updateMyEarnings } = earningsReport || {};
     function injectUIControls() {
+        if (features.copyPasteL3) syncEpisodeFlagShortcuts();
         if (!document.getElementById('tb-master-ui-style')) {
             const style = document.createElement('style');
             style.id = 'tb-master-ui-style';
