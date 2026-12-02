@@ -121,6 +121,15 @@ try {
         const commaKeyInInput = keyboard('keydown', ',', document.getElementById('typing'));
         assert(commaKeyInInput && JSON.parse(localStorage.getItem(key)).length === 2, ', marked while typing');
         keyboard('keyup', ',', document.getElementById('typing'));
+        const alertsBeforeDuplicate = alerts.length;
+        currentTime = 40.75;
+        const duplicateEvent = keyboard('keydown', '.');
+        assert(!duplicateEvent && storedMarks(key).length === 2, 'A marker was added in an already marked display second');
+        assert(alerts.length === alertsBeforeDuplicate + 1 &&
+            alerts[alerts.length - 1].includes('Đã có dấu marking tại thời điểm này'),
+        'Duplicate timestamp validation was not reported');
+        assert(flagGroup.querySelector('[data-testid="flag-faces_or_pii-yes"]').getAttribute('aria-pressed') === 'false',
+            'Duplicate marker changed the Face / PII flag');
         currentTime = 45;
         const periodKeyEvent = keyboard('keydown', '.');
         assert(!periodKeyEvent && JSON.stringify(storedTimes(key)) === '[25,40,45]', '. did not add a marker or prevent its default action');
@@ -233,8 +242,10 @@ try {
         history.replaceState(null, '', '/tasks/timeline-test-a');
         await until(() => marks(overview).length === 2, 'Original task marks did not return after migration test');
         localStorage.setItem(key, 'invalid');
+        const alertsBeforeInvalidStorage = alerts.length;
         keypress();
-        assert(alerts.length === 1 && localStorage.getItem(key) === 'invalid', 'Invalid storage was not reported or was overwritten');
+        assert(alerts.length === alertsBeforeInvalidStorage + 1 && localStorage.getItem(key) === 'invalid',
+            'Invalid storage was not reported or was overwritten');
         localStorage.setItem(key, JSON.stringify([{ time: 25, type: 'face' }]));
         sessionStorage.setItem(stateKey, 'reload');
         history.replaceState(null, '', originalUrl);

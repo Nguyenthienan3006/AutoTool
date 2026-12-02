@@ -7,7 +7,8 @@ The original `AutoV20.js` is unchanged. The new entry point is `common.js`.
 - [`video-playback-speed.js`](./modules/video-playback-speed.js) — thêm nút
   tốc độ video 10x, 16x và phím tắt giữ Ctrl+Shift để tạm chạy 10x.
 - [`video-timeline-marks.js`](./modules/video-timeline-marks.js) — nhấn Alt hoặc
-  phím `,` / `.` để tạo dấu People / Face trên timeline.
+  phím `,` / `.` để tạo dấu People / Face trên timeline; không cho tạo nhiều
+  dấu trong cùng một giây hiển thị.
 - [`episode-ai-autofill.js`](./modules/episode-ai-autofill.js) — dùng Gemini
   phân tích mô tả và Fill All cho các episode.
 - [`episode-copy-paste-l3.js`](./modules/episode-copy-paste-l3.js) — sao chép,
@@ -144,6 +145,22 @@ Commit and publish `AutoV24.js` before using this bookmarklet:
 
 ```text
 javascript:(function(){if(window._tbLoaded){console.log('Already loaded');return;}window._tbLoaded=true;var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/gh/Nguyenthienan3006/AutoTool@main/AutoV24.js';s.onerror=function(){window._tbLoaded=false;console.error('Không tải được tool');};document.head.appendChild(s);})();
+```
+
+## Standalone AutoV25
+
+`AutoV25.js` is the next standalone snapshot. It preserves V24's behavior and
+rejects a second marking in the same displayed second, including marks of
+different types. Build it from the current source with esbuild 0.25.12:
+
+```text
+npx esbuild@0.25.12 common.js --bundle --format=iife --target=es2020 --outfile=AutoV25.js --banner:js="// Generated from common.js and modules/ with esbuild 0.25.12. Do not edit directly."
+```
+
+Use this bookmarklet after publishing `AutoV25.js`:
+
+```text
+javascript:(function(){if(window._tbLoaded){console.log('Already loaded');return;}window._tbLoaded=true;var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/gh/Nguyenthienan3006/AutoTool@main/AutoV25.js';s.onerror=function(){window._tbLoaded=false;console.error('Không tải được tool');};document.head.appendChild(s);})();
 ```
 
 jsDelivr may still cache the file; a commit-specific CDN URL can be used after

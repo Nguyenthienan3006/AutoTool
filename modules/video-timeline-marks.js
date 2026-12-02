@@ -292,6 +292,11 @@ export function startVideoTimelineMarks() {
                 throw new Error('Video chưa sẵn sàng để đánh dấu.');
             }
             const marks = readMarks(context.key);
+            if (marks.some(mark => Math.floor(mark.time) === Math.floor(time))) {
+                event.preventDefault();
+                event.stopImmediatePropagation();
+                throw new Error('Đã có dấu marking tại thời điểm này.');
+            }
             if (flag) {
                 const yes = context.bench.querySelector(`[data-testid="flag-${flag}-yes"]`);
                 if (!yes) throw new Error(`Không tìm thấy nút ${flag} Yes trên trình phát video.`);

@@ -3,16 +3,21 @@
     const saved = new Map(['tb_fetch_active_state', 'tb_fetch_schedule', 'tb_fetch_schedule_state', 'tbHelperSegmentClipboard']
         .map(key => [key, localStorage.getItem(key)]));
     const originalFetch = window.fetch;
+    const originalAlert = window.alert;
     const originalUrl = location.href;
     const originalSetTimeout = window.setTimeout;
     const originalSetInterval = window.setInterval;
     const timers = [];
+    const alerts = [];
     const modular = new URLSearchParams(location.search).has('modular');
     const consoleMode = new URLSearchParams(location.search).has('console');
     const params = new URLSearchParams(location.search);
-    const version = params.has('v24') ? 'AutoV24.js' : params.has('v23') ? 'AutoV23.js' : params.has('v22') ? 'AutoV22.js' : 'AutoV21.js';
-    const hasV23Features = version === 'AutoV23.js' || version === 'AutoV24.js';
-    const skipsFlagCopyPaste = version === 'AutoV24.js' || modular;
+    const version = params.has('v25') ? 'AutoV25.js' : params.has('v24') ? 'AutoV24.js' : params.has('v23') ? 'AutoV23.js' : params.has('v22') ? 'AutoV22.js' : 'AutoV21.js';
+    const hasV23Features = ['AutoV23.js', 'AutoV24.js', 'AutoV25.js'].includes(version);
+    const hasV24Features = version === 'AutoV24.js' || version === 'AutoV25.js';
+    const hasDuplicateValidation = version === 'AutoV25.js';
+    const skipsFlagCopyPaste = hasV24Features || modular;
+    let markTime = 25;
     window.setTimeout = (...args) => { const id = originalSetTimeout(...args); timers.push(id); return id; };
     window.setInterval = (...args) => { const id = originalSetInterval(...args); timers.push(id); return id; };
     const names = ['faces_or_pii', 'locomotion', 'vehicles', 'bystanders', 'hands_out_of_frame'];
@@ -24,12 +29,13 @@
     });
 
     try {
+        window.alert = message => alerts.push(message);
         localStorage.setItem('tb_fetch_active_state', 'false');
         localStorage.setItem('tb_fetch_schedule', '{"enabled":false,"ranges":[]}');
         if (hasV23Features || modular) {
             history.replaceState(null, '', '/tasks/standalone-test');
             const markIdentity = JSON.stringify(['standalone-test', '/fixture/']);
-            const key = `tb_video_marks_v${version === 'AutoV24.js' || modular ? 2 : 1}:` + markIdentity;
+            const key = `tb_video_marks_v${hasV24Features || modular ? 2 : 1}:` + markIdentity;
             const legacyMarkKey = 'tb_video_marks_v1:' + markIdentity;
             saved.set(key, localStorage.getItem(key));
             if (legacyMarkKey !== key) saved.set(legacyMarkKey, localStorage.getItem(legacyMarkKey));
@@ -40,7 +46,7 @@
             Object.defineProperties(video, {
                 currentSrc: { get: () => 'https://fixture.invalid/fixture/video.mp4?signature=test' },
                 duration: { get: () => 100 },
-                currentTime: { get: () => 25 }
+                currentTime: { get: () => markTime }
             });
             bench.append(video);
             const overview = document.createElement('div');
@@ -128,12 +134,25 @@
             document.body.dispatchEvent(new KeyboardEvent('keyup', { key: 'Alt', bubbles: true }));
             assert(document.querySelectorAll('[data-tb-video-mark]').length === 2, 'Alt did not create timeline and overview marks');
             assert(Math.abs(parseFloat(document.querySelector('[data-testid="time-ruler"] [data-tb-video-mark]').style.left) - 25) < 0.01, 'Timeline marker position incorrect');
-            if (version === 'AutoV24.js') {
+            if (hasV24Features) {
+                markTime = 40;
                 const commaEvent = new KeyboardEvent('keydown', { key: ',', bubbles: true, cancelable: true });
                 document.body.dispatchEvent(commaEvent);
                 assert(commaEvent.defaultPrevented && document.querySelectorAll('[data-tb-video-mark]').length === 4, 'Comma did not create timeline and overview marks');
                 assert(group.querySelector('[data-testid="flag-bystanders-yes"]').getAttribute('aria-pressed') === 'true', 'Comma did not select People Yes');
                 assert(getComputedStyle(document.querySelector('[data-tb-video-mark-type="people"] > span')).backgroundColor === 'rgb(134, 239, 172)', 'People mark was not light green');
+                if (hasDuplicateValidation) {
+                    markTime = 40.5;
+                    const duplicateEvent = new KeyboardEvent('keydown', { key: '.', bubbles: true, cancelable: true });
+                    document.body.dispatchEvent(duplicateEvent);
+                    assert(duplicateEvent.defaultPrevented && document.querySelectorAll('[data-tb-video-mark]').length === 4,
+                        'Duplicate timestamp was added to the V25 bundle');
+                    assert(alerts.length === 1 && alerts[0].includes('Đã có dấu marking tại thời điểm này'),
+                        'V25 bundle did not report duplicate timestamp validation');
+                    assert(group.querySelector('[data-testid="flag-faces_or_pii-yes"]').getAttribute('aria-pressed') === 'false',
+                        'Duplicate timestamp changed the Face / PII flag');
+                }
+                markTime = 45;
                 const periodEvent = new KeyboardEvent('keydown', { key: '.', bubbles: true, cancelable: true });
                 document.body.dispatchEvent(periodEvent);
                 assert(periodEvent.defaultPrevented && document.querySelectorAll('[data-tb-video-mark]').length === 6, 'Period did not create timeline and overview marks');
@@ -142,18 +161,18 @@
             }
             const kEvent = new KeyboardEvent('keydown', { key: 'k', bubbles: true, cancelable: true });
             document.body.dispatchEvent(kEvent);
-            assert(kEvent.defaultPrevented === (version === 'AutoV24.js'), 'K shortcut state did not match the selected version');
-            if (version === 'AutoV24.js') {
+            assert(kEvent.defaultPrevented === hasV24Features, 'K shortcut state did not match the selected version');
+            if (hasV24Features) {
                 const inputKEvent = new KeyboardEvent('keydown', { key: 'k', bubbles: true, cancelable: true });
                 document.getElementById('tb-l3-custom-input').dispatchEvent(inputKEvent);
                 assert(!inputKEvent.defaultPrevented, 'K was blocked while typing');
             }
             const markToggle = document.querySelector('[data-tb-marks-toggle]');
-            const expectedMarkCount = version === 'AutoV24.js' ? 3 : 1;
+            const expectedMarkCount = hasV24Features ? 3 : 1;
             assert(markToggle?.textContent === `Dấu (${expectedMarkCount})`, 'Mark count missing');
             markToggle.click();
             const markPanel = document.querySelector('[data-tb-marks-panel]');
-            if (version === 'AutoV24.js') {
+            if (hasV24Features) {
                 assert(markPanel.textContent.includes('People') && markPanel.textContent.includes('Face / PII'), 'Typed mark columns missing');
                 assert(!markPanel.hidden && markPanel.textContent.includes('1. 0:25') && !markPanel.textContent.includes('giây'), 'Mark time format is incorrect');
                 assert(markPanel.querySelectorAll('[data-tb-mark-delete]').length === 3, 'Comma or period mark missing from list');
@@ -196,6 +215,7 @@
         window.setTimeout = originalSetTimeout;
         window.setInterval = originalSetInterval;
         window.fetch = originalFetch;
+        window.alert = originalAlert;
         for (const [key, value] of saved) {
             if (value === null) localStorage.removeItem(key);
             else localStorage.setItem(key, value);
